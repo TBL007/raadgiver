@@ -1,0 +1,125 @@
+import "server-only";
+import { createTransport, type Mail } from "nodemailer";
+
+export type MailAttachment = {
+  filename: string;
+  content: string | Buffer;
+  contentType?: string;
+};
+
+export type MailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  attachments?: MailAttachment[];
+};
+
+type MailContent = {
+  subject: string;
+  text: string;
+  html: string;
+};
+
+let transporter: Mail | undefined;
+
+function getTransporter(): Mail | null {
+  const user = process.env.GMAIL_USER;
+  const password = process.env.GMAIL_APP_PASSWORD;
+
+  if (!user || !password) {
+    return null;
+  }
+
+  if (!transporter) {
+    transporter = createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: { user, pass: password },
+    });
+  }
+
+  return transporter;
+}
+
+/**
+ * Sends one email. In development the full content is logged as a fallback,
+ * so the app works without Gmail credentials on a local machine.
+ */
+export async function sendMail(message: MailMessage): Promise<boolean> {
+  const isDevelopment = process.env.NODE_ENV !== "production";
+
+  if (isDevelopment) {
+    console.info("[mail] Outgoing message", {
+      to: message.to,
+      subject: message.subject,
+      text: message.text,
+    });
+  }
+
+  const client = getTransporter();
+
+  if (!client) {
+    if (isDevelopment) {
+      console.info("[mail] Gmail credentials missing, using console output");
+      return false;
+    }
+
+    throw new Error("GMAIL_USER and GMAIL_APP_PASSWORD must be set");
+  }
+
+  await client.sendMail({
+    from: process.env.GMAIL_USER,
+    to: message.to,
+    subject: message.subject,
+    text: message.text,
+    html: message.html,
+    attachments: message.attachments,
+  });
+
+  return true;
+}
+
+function buildOtpEmail(otp: string): MailContent {
+  const subject = "Påloggingskode for rådgivertimen";
+
+  const text = [
+    "Hei!",
+    "",
+    `Påloggingskoden din er: ${otp}`,
+    "",
+    "Koden er gyldig i 10 minutter og kan bare brukes én gang.",
+    "Har du ikke bedt om koden, kan du se bort fra denne e-posten.",
+    "",
+    "Hilsen rådgivningstjenesten",
+  ].join("\n");
+
+  const html = [
+    "<!doctype html>",
+    '<html lang="nb">',
+    "<body>",
+    "<p>Hei!</p>",
+    "<p>Påloggingskoden din er:</p>",
+    `<p style="font-size: 1.5rem; font-weight: 700; letter-spacing: 0.2em;">${otp}</p>`,
+    "<p>Koden er gyldig i 10 minutter og kan bare brukes én gang.</p>",
+    "<p>Har du ikke bedt om koden, kan du se bort fra denne e-posten.</p>",
+    "<p>Hilsen rådgivningstjenesten</p>",
+    "</body>",
+    "</html>",
+  ].join("");
+
+  return { subject, text, html };
+}
+
+/** Sends the one-time login code. The code appears in the dev console. */
+export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+  const content = buildOtpEmail(otp);
+
+  await sendMail({
+    to,
+    subject: content.subject,
+    text: content.text,
+    html: content.html,
+  });
+}
