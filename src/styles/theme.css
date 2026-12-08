@@ -1,0 +1,26 @@
+/*
+ * Innlandet-inspired accent palette on top of the Designsystemet starter
+ * theme. Unlayered custom properties override the values in the theme layer.
+ */
+:root {
+  --ds-font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --ds-color-accent-background-default: #ffffff;
+  --ds-color-accent-background-tinted: #e6f0ef;
+  --ds-color-accent-surface-default: #ffffff;
+  --ds-color-accent-surface-tinted: #d7e6e4;
+  --ds-color-accent-surface-hover: #c3d9d6;
+  --ds-color-accent-surface-active: #aacac5;
+  --ds-color-accent-border-subtle: #97bfba;
+  --ds-color-accent-border-default: #2e7c73;
+  --ds-color-accent-border-strong: #005850;
+  --ds-color-accent-text-subtle: #196861;
+  --ds-color-accent-text-default: #002e29;
+  --ds-color-accent-base-default: #005850;
+  --ds-color-accent-base-hover: #004740;
+  --ds-color-accent-base-active: #003630;
+  --ds-color-accent-base-contrast-subtle: #e1efed;
+  --ds-color-accent-base-contrast-default: #ffffff;
+
+  --ds-color-focus-outer: #005850;
+}
