@@ -39,6 +39,9 @@ export type EmailType = (typeof emailTypeValues)[number];
 export const emailStatusValues = ["pending", "sent", "failed"] as const;
 export type EmailStatus = (typeof emailStatusValues)[number];
 
+export const resourceTypeValues = ["guide", "service", "video", "tool"] as const;
+export type ResourceType = (typeof resourceTypeValues)[number];
+
 /**
  * Better Auth user. The app only allows advisor and admin accounts.
  * Users are created by the seed script or an admin, never by public sign-up.
@@ -119,7 +122,15 @@ export const advisor = mysqlTable(
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 120 }).notNull().default("Rådgiver"),
+    /**
+     * Free text shown on the public advisor card. Line breaks are preserved in
+     * the UI. Which programmes and classes the advisor covers lives here as
+     * plain text, never in separate columns or a markdown parser.
+     */
+    description: text("description"),
     phone: varchar("phone", { length: 32 }),
+    publicEmail: varchar("publicEmail", { length: 320 }),
+    photoUrl: varchar("photoUrl", { length: 500 }),
     active: boolean("active").notNull().default(true),
     disabledAt: datetime("disabledAt"),
     createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
@@ -245,6 +256,13 @@ export const booking = mysqlTable(
     startAt: datetime("startAt").notNull(),
     endAt: datetime("endAt").notNull(),
     durationMinutes: smallint("durationMinutes").notNull(),
+    /** The chosen category, plus a snapshot of its name for old bookings. */
+    categoryId: int("categoryId").references(() => category.id, {
+      onDelete: "restrict",
+    }),
+    categoryName: varchar("categoryName", { length: 120 }),
+    /** Optional note from the student, max 500 characters (validated). */
+    reason: text("reason"),
     status: mysqlEnum("status", bookingStatusValues).notNull().default("booked"),
     locationId: int("locationId")
       .notNull()
@@ -261,6 +279,7 @@ export const booking = mysqlTable(
     index("booking_advisor_start_index").on(table.advisorId, table.startAt),
     index("booking_studentEmail_index").on(table.studentEmail),
     index("booking_locationId_index").on(table.locationId),
+    index("booking_categoryId_index").on(table.categoryId),
   ],
 );
 
@@ -349,3 +368,42 @@ export const siteContent = mysqlTable("siteContent", {
   ),
   updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
 });
+
+/** A subject area used to group the curated resources on /ressurser. */
+export const resourceTopic = mysqlTable("resourceTopic", {
+  id: int("id").autoincrement().primaryKey(),
+  slug: varchar("slug", { length: 80 }).notNull().unique(),
+  name: varchar("name", { length: 120 }).notNull(),
+  description: text("description"),
+  sortOrder: int("sortOrder").notNull().default(0),
+  active: boolean("active").notNull().default(true),
+  createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
+  updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
+});
+
+/**
+ * A curated external resource. Links point to official sources such as
+ * vilbli.no, udir.no and lanekassen.no.
+ */
+export const resource = mysqlTable(
+  "resource",
+  {
+    id: int("id").autoincrement().primaryKey(),
+    topicId: int("topicId")
+      .notNull()
+      .references(() => resourceTopic.id, { onDelete: "restrict" }),
+    title: varchar("title", { length: 200 }).notNull(),
+    description: text("description").notNull(),
+    url: varchar("url", { length: 500 }).notNull(),
+    provider: varchar("provider", { length: 120 }).notNull(),
+    type: mysqlEnum("type", resourceTypeValues).notNull().default("guide"),
+    sortOrder: int("sortOrder").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
+    updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("resource_topicId_index").on(table.topicId),
+    index("resource_active_index").on(table.active),
+  ],
+);

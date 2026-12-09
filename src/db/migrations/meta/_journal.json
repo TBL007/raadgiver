@@ -8,6 +8,20 @@
       "when": 1796731114597,
       "tag": "0000_volatile_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1796734026549,
+      "tag": "0001_outstanding_hydra",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796807576818,
+      "tag": "0002_busy_puff_adder",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ function createPool(): mysql.Pool {
   return mysql.createPool({
     uri: connectionString,
     charset: "utf8mb4",
+    timezone: "Z",
     connectionLimit: 10,
     waitForConnections: true,
     // Local MariaDB installations often use caching_sha2_password without TLS.
