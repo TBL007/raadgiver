@@ -24,6 +24,7 @@ const nextConfig: NextConfig = {
 
     return [
       { source: "/logg-inn", headers: privateHeaders },
+      { source: "/time/:path*", headers: privateHeaders },
       { source: "/radgiver/:path*", headers: privateHeaders },
       { source: "/admin/:path*", headers: privateHeaders },
     ];

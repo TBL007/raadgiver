@@ -1,26 +1,126 @@
 /*
- * Innlandet-inspired accent palette on top of the Designsystemet starter
- * theme. Unlayered custom properties override the values in the theme layer.
+ * Hamar katedralskole / Innlandet fylke theme on top of Designsystemet.
+ * Unlayered custom properties override the values in the theme layer.
+ *
+ * Palette (the school's profile):
+ *   brand green   #009d4f  (accents, borders, icons, large text)
+ *   dark green    #005850  (filled buttons and any surface with white text)
+ *   neutral light #cfd2d3
+ *   neutral mid   #6f7271
+ *   neutral dark  #3d4543
+ * Secondary colours, used sparingly:
+ *   yellow #ffb600, deep purple #3d1152, navy #002e6d, plum #6f1d46,
+ *   violet #592c82, blue #0055b8, crimson #960048, lime #e0e622,
+ *   lilac #c19ade, light blue #92c0e9, pink #f3b2db
+ *
+ * White text on #009d4f is only about 3.5:1 and fails WCAG AA for normal
+ * text, so filled surfaces use #005850. Link text is #005850 on white.
  */
 :root {
-  --ds-font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  /* Typography. The font variables are injected by next/font in layout.tsx. */
+  --brand-font-body: var(--font-roboto), "Segoe UI", system-ui, -apple-system,
+    sans-serif;
+  --brand-font-heading: var(--font-roboto-slab), Georgia, "Times New Roman",
+    serif;
+  --ds-font-family: var(--brand-font-body);
 
+  /* Brand tokens used by the components. */
+  --brand-green: #009d4f;
+  --brand-green-hover: #008a45;
+  --brand-green-active: #00763b;
+  --brand-green-contrast: #ffffff;
+  --brand-dark: #005850;
+  --brand-dark-hover: #004740;
+  --brand-dark-active: #00392f;
+  --brand-dark-contrast: #ffffff;
+  --brand-gold: #ffb600;
+  --brand-gold-soft: #fff3d6;
+  --brand-blue: #0055b8;
+  --brand-blue-soft: #e5f1f8;
+  --brand-gray-light: #cfd2d3;
+  --brand-gray-mid: #6f7271;
+  --brand-gray-dark: #3d4543;
+
+  /* Secondary profile colours. Use sparingly, never as the only state cue. */
+  --brand-yellow: #ffb600;
+  --brand-deep-purple: #3d1152;
+  --brand-navy: #002e6d;
+  --brand-plum: #6f1d46;
+  --brand-violet: #592c82;
+  --brand-crimson: #960048;
+  --brand-lime: #e0e622;
+  --brand-lilac: #c19ade;
+  --brand-light-blue: #92c0e9;
+  --brand-pink: #f3b2db;
+  --brand-tint: #eef7f1;
+  --brand-tint-strong: #dcefe3;
+  --brand-surface: #ffffff;
+  --brand-surface-muted: #f6f8f7;
+  --brand-error: #b42318;
+  --brand-error-soft: #fef0ef;
+  --brand-warning: #8a5a00;
+  --brand-warning-soft: #fff7e5;
+
+  /* Layout and shape tokens. */
+  --brand-container: 74rem;
+  --brand-radius-card: 0.75rem;
+  --brand-radius-pill: 999px;
+  --brand-cut: 24px;
+  --brand-shadow-card: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(61 69 67 / 0.08);
+  --brand-shadow-raised: 0 2px 4px rgb(0 0 0 / 0.08), 0 16px 40px rgb(61 69 67 / 0.14);
+
+  /* Designsystemet accent palette = brand green. */
   --ds-color-accent-background-default: #ffffff;
-  --ds-color-accent-background-tinted: #e6f0ef;
+  --ds-color-accent-background-tinted: #f1faf4;
   --ds-color-accent-surface-default: #ffffff;
-  --ds-color-accent-surface-tinted: #d7e6e4;
-  --ds-color-accent-surface-hover: #c3d9d6;
-  --ds-color-accent-surface-active: #aacac5;
-  --ds-color-accent-border-subtle: #97bfba;
-  --ds-color-accent-border-default: #2e7c73;
+  --ds-color-accent-surface-tinted: #e3f5ea;
+  --ds-color-accent-surface-hover: #d3eedd;
+  --ds-color-accent-surface-active: #bfe7ce;
+  --ds-color-accent-border-subtle: #a9dcbd;
+  --ds-color-accent-border-default: #3aa86a;
   --ds-color-accent-border-strong: #005850;
   --ds-color-accent-text-subtle: #196861;
-  --ds-color-accent-text-default: #002e29;
-  --ds-color-accent-base-default: #005850;
-  --ds-color-accent-base-hover: #004740;
-  --ds-color-accent-base-active: #003630;
-  --ds-color-accent-base-contrast-subtle: #e1efed;
+  --ds-color-accent-text-default: #043d28;
+  --ds-color-accent-base-default: #009d4f;
+  --ds-color-accent-base-hover: #008a45;
+  --ds-color-accent-base-active: #00763b;
+  --ds-color-accent-base-contrast-subtle: #e6f4ec;
   --ds-color-accent-base-contrast-default: #ffffff;
+
+  /* Designsystemet neutral palette = school grays. */
+  --ds-color-neutral-background-default: #ffffff;
+  --ds-color-neutral-background-tinted: #f6f8f7;
+  --ds-color-neutral-surface-default: #ffffff;
+  --ds-color-neutral-surface-tinted: #eef0f0;
+  --ds-color-neutral-surface-hover: #e4e7e7;
+  --ds-color-neutral-surface-active: #d7dbdb;
+  --ds-color-neutral-border-subtle: #cfd2d3;
+  --ds-color-neutral-border-default: #9ba1a1;
+  --ds-color-neutral-border-strong: #3d4543;
+  --ds-color-neutral-text-subtle: #6f7271;
+  --ds-color-neutral-text-default: #3d4543;
+  --ds-color-neutral-base-default: #3d4543;
+  --ds-color-neutral-base-hover: #2f3533;
+  --ds-color-neutral-base-active: #242a28;
+  --ds-color-neutral-base-contrast-subtle: #e7e9e9;
+  --ds-color-neutral-base-contrast-default: #ffffff;
+
+  /* Support colours tuned for the school palette. */
+  --ds-color-info-background-tinted: #e5f1f8;
+  --ds-color-info-surface-tinted: #d5e9f4;
+  --ds-color-info-border-subtle: #9ec8e1;
+  --ds-color-info-border-default: #3a86b5;
+  --ds-color-info-text-default: #05496f;
+  --ds-color-info-base-default: #0055b8;
+
+  --ds-color-success-background-tinted: #eef7f1;
+  --ds-color-success-text-default: #045031;
+
+  --ds-color-warning-background-tinted: #fff7e5;
+  --ds-color-warning-surface-tinted: #ffedc4;
+  --ds-color-warning-border-subtle: #f0cf8a;
+  --ds-color-warning-border-default: #c28a12;
+  --ds-color-warning-text-default: #5d3d00;
 
   --ds-color-focus-outer: #005850;
 }
