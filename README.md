@@ -1,26 +1,26 @@
 # Rådgivertime
 
-Appointment booking for student advisors, styled after Innlandet fylke. This is
-a university project, not an official county service.
+Timebestilling for utdannings- og yrkesrådgivere ved Hamar katedralskole.
+Nettsiden er en prototype laget som skoleoppgave, ikke den offisielle nettsiden
+til skolen.
 
-Phase 1 contains the application shell: database schema and migration,
-Better Auth email-OTP login, shared time/token utilities with tests, seed data,
-and placeholder pages. The public booking flow is not built yet.
+Elever kan bestille en ledig tid uten å logge inn, og får en personlig lenke til
+timen. Rådgivere og administratorer logger inn med e-post og engangskode.
 
-## Requirements
+## Krav
 
-- Node.js 22 or newer
-- MariaDB 10.6+ or MySQL 8+
-- A Gmail account with an App Password for sending email
+- Node.js 22 eller nyere
+- MariaDB 10.6+ eller MySQL 8+
+- En Gmail-konto med App Password for å sende e-post
 
-## Setup
+## Kom i gang
 
 ```bash
 npm install
 cp .env.example .env.local
 ```
 
-Fill in `.env.local`, create an empty database, then run:
+Fyll inn `.env.local`, opprett en tom database, og kjør:
 
 ```bash
 npm run db:migrate
@@ -28,80 +28,100 @@ npm run db:seed
 npm run dev
 ```
 
-Open http://localhost:3000.
+Åpne http://localhost:3000.
 
-### Environment variables
+### Miljøvariabler
 
-| Variable | Purpose |
+| Variabel | Bruk |
 | --- | --- |
-| `APP_BASE_URL` | Public base URL, used for links |
-| `BETTER_AUTH_URL` | Base URL used by Better Auth |
-| `BETTER_AUTH_SECRET` | Secret for signing sessions and OTP data |
-| `DATABASE_URL` | `mysql://user:password@host:3306/database` |
-| `GMAIL_USER` | Gmail address used as sender |
-| `GMAIL_APP_PASSWORD` | Gmail App Password |
-| `CRON_SECRET` | Shared secret for `/api/cron/*` |
-| `CANCEL_DEADLINE_HOURS` | Hours before a booking when changes close |
+| `APP_BASE_URL` | Offentlig base-URL, brukes i lenker |
+| `BETTER_AUTH_URL` | Base-URL for Better Auth |
+| `BETTER_AUTH_SECRET` | Hemmelighet for sesjoner og engangskoder |
+| `DATABASE_URL` | `mysql://bruker:passord@vert:3306/database` |
+| `GMAIL_USER` | Gmail-adressen som sender e-post |
+| `GMAIL_APP_PASSWORD` | App Password for Gmail |
+| `CRON_SECRET` | Delt hemmelighet for `/api/cron/*` |
+| `CANCEL_DEADLINE_HOURS` | Timer før timen når endring stenger |
 
-If a local MariaDB user uses `caching_sha2_password` without TLS, append
-`?allowPublicKeyRetrieval=true` to `DATABASE_URL` for local development. The app
-allows this automatically outside production. Use TLS with a trusted
-certificate in production.
+Hvis en lokal MariaDB-bruker bruker `caching_sha2_password` uten TLS, kan du legge
+til `?allowPublicKeyRetrieval=true` i `DATABASE_URL` lokalt. Appen tillater dette
+automatisk utenfor produksjon. Bruk TLS med gyldig sertifikat i produksjon.
 
-### Seed accounts
+### Testkontoer fra seed
 
-The seed script creates three accounts. There is no public sign-up; sign in at
-`/logg-inn` with a one-time code. In development the code is printed in the
-terminal, and sending continues only when Gmail credentials are present.
+Seed-skriptet lager tre kontoer. Det finnes ingen offentlig registrering. Logg inn
+på `/logg-inn` med en engangskode. I utvikling skrives koden ut i terminalen, og
+e-post sendes bare når Gmail-innstillingene er satt.
 
-| Email | Role |
+| E-post | Rolle |
 | --- | --- |
-| `admin@example.com` | admin |
-| `ola.nordmann@example.com` | advisor |
-| `kari.nordmann@example.com` | advisor |
+| `admin@example.test` | admin |
+| `advisor1@example.test` | rådgiver |
+| `advisor2@example.test` | rådgiver |
 
-The script also creates categories, two locations, and weekly availability for
-the two advisors. It is safe to run more than once: it updates the seeded
-records and rebuilds their rules and category links.
+Skriptet lager også kategorier, to steder, ukentlig tilgjengelighet, ett unntak,
+sju ressurstemaer og fjorten ressurser. Det kan kjøres flere ganger: det
+oppdaterer seed-dataene og bygger opp igjen regler og kategorikoblinger, uten å
+røre eksisterende bestillinger.
 
-## Scripts
+## Skript
 
 ```bash
-npm run dev          # start the dev server
-npm run build        # production build
-npm run start        # run the production build
+npm run dev          # start utviklingsserveren
+npm run build        # produksjonsbygg
+npm run start        # kjør produksjonsbygget
 npm run lint         # ESLint
 npm run typecheck    # TypeScript
-npm test             # node:test through tsx
-npm run db:generate  # generate a migration from the schema
-npm run db:migrate   # apply migrations
-npm run db:seed      # insert development data
+npm test             # node:test via tsx
+npm run db:generate  # lag en migrering fra skjemaet
+npm run db:migrate   # kjør migreringer
+npm run db:seed      # legg inn utviklingsdata
 ```
 
-## Structure
+## Struktur
 
 ```
 src/
-  app/            pages and API routes
-  components/     shared UI
-  db/             Drizzle schema and generated migrations
-  lib/            auth, database, mail, session, time and token helpers
-  styles/         Designsystemet theme overrides
-scripts/          seed script
+  app/            sider og API-ruter
+  components/     delte UI-komponenter
+  db/             Drizzle-skjema og migreringer
+  lib/            forretningslogikk: auth, db, tid, token, tilgjengelighet,
+                  booking, ressurser
+  styles/         tema basert på Designsystemet
+docs/             database-, API- og designs dokumentasjon
+scripts/          seed og server-skript
 ```
 
-## Implementation notes
+## Hva som er bygget
 
-- `src/proxy.ts` is the Next.js 16 name for the file convention previously
-  called middleware. It only performs an optimistic cookie check; real
-  authorization happens in `requireRole` on the server.
-- All timestamps use Drizzle `datetime` columns and `Date` values. Drizzle
-  serializes them as UTC strings; display uses `Europe/Oslo`.
-- `bookingSlot` has a composite primary key on `(advisorId, slotStart)`. A
-  duplicate-key error is the database-level guarantee against double booking.
-- Management links use a 32-byte token; only its SHA-256 hash is stored in
-  `booking.manageTokenHash`.
-- Emails are sent through Gmail SMTP. In development the message text is logged
-  to the console and Gmail credentials are optional.
-- Tokens, sessions and roles live in `user`/`session`/`account`/`verification`,
-  matching the Better Auth Drizzle schema.
+- Forside med hero, steg, hjelpekort, rådgiverkort og bestillingsskjema.
+- Bestillingsflyt: velg rådgiver, kategori, lengde og ledig tid, fyll inn navn,
+  e-post og en valgfri grunn, og få en personlig bekreftelsesside.
+- `/ressurser` med søk og temafilter, servert i Next.js.
+- `/time/[token]` med personlig lenke. Endre og avbestill er plassholdere i denne
+  fasen.
+- `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
+  plassholdersider, og en lesbar liste over alle timer på `/admin/timer`.
+- Personvern og tilgjengelighet med innhold tilpasset prototypen.
+
+## Tekniske notater
+
+- `src/proxy.ts` er Next.js 16-navnet på filen som før het middleware. Den gjør
+  bare en optimistisk cookisjekk; ekte autorisasjon skjer i `requireRole` på
+  serveren.
+- Alle tidsstempler lagres i UTC. Visning bruker `Europe/Oslo` og `nb-NO`.
+- `bookingSlot` har sammensatt primærnøkkel på `(advisorId, slotStart)`.
+  Duplikatnøkkel er databasens garanti mot dobbeltbooking.
+- Bestillingslenker bruker et tilfeldig token på 32 byte. Bare SHA-256-hashen
+  lagres i `booking.manageTokenHash`.
+- E-post sendes ikke i samme forespørsel som bestillingen. Den legges i
+  `emailOutbox` og leveres av en cron-jobb. E-postutsending er ikke koblet på i
+  denne fasen.
+- Ledige tider lagres aldri som rader. De beregnes fra regler og unntak, minus
+  opptatte `bookingSlot`-rader.
+
+## Dokumentasjon
+
+- [Database](docs/database.md)
+- [API](docs/api.md)
+- [Design](docs/design.md)

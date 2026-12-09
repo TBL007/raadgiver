@@ -45,6 +45,34 @@ Appointment booking system for student advisors (rådgivere), styled after Innla
 - Advisors manage their own bookings, availability, categories and locations.
 - Admins see all bookings and manage advisors (soft-disable only).
 
+## Project context and design
+
+Phase 2 is a working prototype of the public part of the counselling site for
+Hamar katedralskole. The visual reference is the school's page on
+`hamar-katedral.vgs.no` and the Innlandet fylke profile, not a generic
+administrative app.
+
+- Brand colours: `#009d4f` (accents, borders, icons, large text), `#005850`
+  (filled buttons and any surface with white text), and the grays `#cfd2d3`,
+  `#6f7271`, `#3d4543`. White on `#009d4f` fails WCAG AA for normal text, so
+  filled surfaces use the dark green.
+- Secondary profile colours are used sparingly and never as the only state cue.
+- Fonts are Roboto for body text and Roboto Slab for headings, loaded with
+  `next/font/google`. The Designsystemet token is `--ds-font-family`.
+- The cut-corner shape is used only on the hero, the social-pedagogical callout
+  and the "Ledige tider" box. Never on an element that can receive keyboard
+  focus.
+- The logo files live in `public/brand/` and are referenced from one component
+  only, with the alt text "Hamar katedralskole".
+- Use Designsystemet components and tokens before writing custom CSS. Shared
+  content such as navigation, footer links and contact details belongs in
+  `src/lib/site.ts`.
+
+Phase 2 contains the public pages, the booking flow, resource search, the
+personal booking page, a read-only admin list, docs and seed data. Email
+delivery, reminders, change/cancel and advisor/admin editing are later phases;
+placeholders are acceptable, silently broken features are not.
+
 ## Stack
 
 - Next.js (App Router), TypeScript
@@ -91,11 +119,11 @@ Keep business logic in `lib/`. Route handlers and server actions stay thin: vali
 
 ## Routes
 
-Public pages: `/`, `/time/[token]`, `/logg-inn`, `/personvern`, `/tilgjengelighet`
+Public pages: `/`, `/ressurser`, `/time/[token]`, `/logg-inn`, `/personvern`, `/tilgjengelighet`
 Advisor pages: `/radgiver`, `/radgiver/tilgjengelighet`, `/radgiver/kategorier`, `/radgiver/steder`
 Admin pages: `/admin`, `/admin/timer`, `/admin/radgivere`
 
-API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/categories`, `/api/locations`, `/api/advisor/*`, `/api/admin/*`, `/api/cron/*`, `/api/auth/[...all]`, `/api/health`
+API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/resources`, `/api/categories`, `/api/locations`, `/api/advisor/*`, `/api/admin/*`, `/api/cron/*`, `/api/auth/[...all]`, `/api/health`
 
 ## Data and business rules
 

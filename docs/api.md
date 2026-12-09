@@ -1,0 +1,187 @@
+# API
+
+Alle offentlige ruter ligger under `/api`. De returnerer JSON og setter
+`Cache-Control: no-store`. Feil har formen `{ "error": "kode" }`, og
+valideringsfeil har i tillegg `issues: [{ field, message }]`. Feilkodene er
+engelske fordi de brukes i koden; meldingene er norske fordi de vises til
+brukeren.
+
+Autentiserte ruter bruker Better Auth-sesjonen og sjekker rollen på serveren.
+Det er ikke nok å skjule knapper i grensesnittet.
+
+## Offentlige ruter
+
+### `GET /api/advisors`
+
+Returnerer aktive rådgivere med navn, tittel, beskrivelse, kontaktinfo, bilde og
+kategoriene de tilbyr.
+
+```json
+{
+  "advisors": [
+    {
+      "id": 1,
+      "name": "Ola Nordmann",
+      "title": "Rådgiver for studiespørsmål",
+      "description": "Ansvar for studiespesialisering.\nKlasser: 2STA, 2STB og 3STA.",
+      "phone": "61234567",
+      "publicEmail": "advisor1@example.test",
+      "photoUrl": null,
+      "categories": [{ "id": 1, "name": "Studieveiledning" }]
+    }
+  ]
+}
+```
+
+Inaktive rådgivere er alltid filtrert bort.
+
+### `GET /api/advisors/:id/categories`
+
+Returnerer de aktive kategoriene en aktiv rådgiver tilbyr.
+
+| Status | `error` | Betydning |
+| --- | --- | --- |
+| 400 | `invalidAdvisorId` | `id` er ikke et positivt heltall |
+| 404 | `advisorNotFound` | Rådgiveren finnes ikke eller er inaktiv |
+
+### `GET /api/availability`
+
+Beregner ledige tider for én rådgiver og én kategori.
+
+| Parameter | Påkrevd | Beskrivelse |
+| --- | --- | --- |
+| `advisorId` | ja | Rådgiverens id |
+| `categoryId` | ja | Kategori rådgiveren tilbyr |
+| `from` | nei | Første dato, `YYYY-MM-DD`. Standard er i dag |
+| `to` | nei | Siste dato, `YYYY-MM-DD`. Standard er `from` + 21 dager |
+| `duration` | nei | 15, 30 eller 45 minutter. Standard er 30 |
+
+```json
+{
+  "advisorId": 1,
+  "categoryId": 1,
+  "from": "2026-12-01",
+  "to": "2026-12-22",
+  "durationMinutes": 30,
+  "days": [
+    {
+      "date": "2026-12-07",
+      "slots": [
+        {
+          "startAt": "2026-12-07T08:30:00.000Z",
+          "endAt": "2026-12-07T09:00:00.000Z",
+          "locationId": 1,
+          "locationName": "Hamar – Storgata 10",
+          "locationAddress": "Storgata 10, 2317 Hamar"
+        }
+      ]
+    }
+  ]
+}
+```
+
+Tidene er i UTC. Klienten viser dem i `Europe/Oslo`. Rådgiveren må være aktiv og
+tilby kategorien, ellers blir listen tom. Dager uten ledige tider er filtrert
+bort.
+
+| Status | `error` | Betydning |
+| --- | --- | --- |
+| 400 | `invalidRequest` | Ugyldig eller manglende parameter |
+
+### `POST /api/bookings`
+
+Oppretter en bestilling og returnerer den personlige lenken én gang.
+
+```json
+{
+  "advisorId": 1,
+  "categoryId": 1,
+  "startAt": "2026-12-07T08:30:00.000Z",
+  "durationMinutes": 30,
+  "studentName": "Kari Elev",
+  "studentEmail": "kari@example.test",
+  "reason": "Jeg vil vite mer om studier i utlandet."
+}
+```
+
+`reason` er valgfri og kan ha maks 500 tegn. Alle felt valideres med Zod, og
+kategorien må tilhørende rådgiveren.
+
+Svar `201`:
+
+```json
+{
+  "bookingId": "0b7c2d6e-6f4c-4c1e-9d0f-8c5f5a1f2b3c",
+  "manageToken": "…",
+  "manageUrl": "http://localhost:3000/time/…?ny=1",
+  "startAt": "2026-12-07T08:30:00.000Z",
+  "endAt": "2026-12-07T09:00:00.000Z",
+  "locationName": "Hamar – Storgata 10",
+  "locationAddress": "Storgata 10, 2317 Hamar"
+}
+```
+
+| Status | `error` | Betydning |
+| --- | --- | --- |
+| 400 | `invalidJson` | Kroppen er ikke gyldig JSON |
+| 400 | `invalidRequest` | Valideringen feilet, se `issues` |
+| 400 | `invalidStartAt` | `startAt` er ikke en gyldig dato |
+| 400 | `invalidRequest` | Kategorien tilbys ikke av rådgiveren |
+| 404 | `advisorUnavailable` | Rådgiveren er inaktiv eller finnes ikke |
+| 409 | `slotTaken` | Tiden ble tatt av noen andre |
+| 500 | `internalError` | Uventet feil |
+
+Ved `409` skal klienten hente ledige tider på nytt og be eleven velge en annen
+tid. Bestillingen og alle `bookingSlot`-radene skrives i én transaksjon.
+E-post sendes ikke i denne forespørselen.
+
+### `GET /api/resources`
+
+Returnerer aktive ressurser, valgfritt filtrert.
+
+| Parameter | Beskrivelse |
+| --- | --- |
+| `q` | Fritekst i tittel, beskrivelse, utgiver og tema |
+| `topic` | Temaets `slug`, for eksempel `okonomi` |
+
+```json
+{
+  "topics": [{ "id": 3, "slug": "okonomi", "name": "Økonomi og stipend", "description": "…" }],
+  "resources": [
+    {
+      "id": 7,
+      "title": "Stipend og lån",
+      "description": "…",
+      "url": "https://lanekassen.no/nb-NO/stipend-og-lan/",
+      "provider": "Lånekassen",
+      "type": "service",
+      "topicSlug": "okonomi",
+      "topicName": "Økonomi og stipend",
+      "sortOrder": 10
+    }
+  ],
+  "count": 1
+}
+```
+
+Søket normaliserer æ, ø og å, slik at `okonomi` og `økonomi` gir samme treff.
+
+### `GET /api/health`
+
+Enkel helsesjekk for drift. Returnerer `{ "status": "ok" }` når appen svarer.
+
+## Autentisering
+
+### `/api/auth/[...all]`
+
+Better Auth sine egne ruter. E-post og engangskode går gjennom `emailOTP`-pluginen.
+Koden logges i terminalen når `NODE_ENV !== "production"`.
+
+## Planlagte ruter
+
+Følgende grupper er dokumentert i prosjektplanen, men ikke bygget i denne fasen:
+
+- `/api/advisor/*` for rådgiverens egne timer og tilgjengelighet
+- `/api/admin/*` for administrator
+- `/api/cron/send-outbox` og `/api/cron/reminders`, som krever `x-cron-secret`
+  og bare skal være tilgjengelige fra localhost
