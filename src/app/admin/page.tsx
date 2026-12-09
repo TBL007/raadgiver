@@ -1,29 +1,30 @@
 import { Heading, Paragraph } from "@digdir/designsystemet-react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { requireRole } from "@/lib/session";
 
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Administrasjon",
-  robots: { index: false, follow: false },
 };
 
 export default async function AdminPage() {
   const session = await requireRole("admin");
 
   return (
-    <section className="page-section">
-      <div className="container stacked">
-        <Heading level={1} data-size="xl">
-          Administrasjon
-        </Heading>
-        <Paragraph data-size="lg">
-          Hei, {session.user.name}. Her kommer oversikt over alle timer og
-          administrasjon av rådgivere.
-        </Paragraph>
-        <Paragraph>Siden er under utvikling.</Paragraph>
-      </div>
-    </section>
+    <>
+      <Heading level={1} data-size="xl">
+        Hei, {session.user.name}
+      </Heading>
+      <Paragraph data-size="lg">
+        Her får du oversikt over alle timer og administrasjon av rådgivere.
+      </Paragraph>
+      <Paragraph>
+        <Link className="text-link" href="/admin/timer">
+          Se alle bestillinger
+        </Link>
+      </Paragraph>
+    </>
   );
 }

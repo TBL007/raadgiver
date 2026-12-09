@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { LoginForm } from "@/components/LoginForm";
 
+export const instant = false;
+
 export const metadata: Metadata = {
   title: "Logg inn",
   robots: { index: false, follow: false },
