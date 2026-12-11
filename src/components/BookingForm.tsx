@@ -12,11 +12,13 @@ import {
   Select,
   Textfield,
 } from "@digdir/designsystemet-react";
+import { Check, NavArrowLeft, NavArrowRight } from "iconoir-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   BOOKING_DURATIONS,
   DEFAULT_BOOKING_DURATION,
+  toDateOptions,
   type AvailabilityDayView,
   type AvailabilitySlotView,
 } from "@/lib/availability";
@@ -27,7 +29,9 @@ import {
 } from "@/lib/bookingValidation";
 import { formatDateLabel, formatTime } from "@/lib/time";
 
-type AvailabilityResponse = {
+type AvailabilityEntry = {
+  from: string;
+  to: string;
   days: AvailabilityDayView[];
 };
 
@@ -44,6 +48,44 @@ type BookingFormProps = {
 
 type FieldErrors = Record<string, string>;
 
+type LocationGroup = {
+  name: string;
+  slots: AvailabilitySlotView[];
+};
+
+/** Number of days shown in the date strip at a time. */
+const WEEK_LENGTH = 7;
+
+function availabilityKey(advisorId: number, duration: number): string {
+  return `${advisorId}:${duration}`;
+}
+
+function groupSlotsByLocation(
+  slots: AvailabilitySlotView[],
+): LocationGroup[] {
+  const groups = new Map<string, AvailabilitySlotView[]>();
+
+  for (const slot of slots) {
+    const name = slot.locationName ?? "Sted avklares";
+    const group = groups.get(name);
+
+    if (group) {
+      group.push(slot);
+    } else {
+      groups.set(name, [slot]);
+    }
+  }
+
+  return Array.from(groups, ([name, groupSlots]) => ({
+    name,
+    slots: groupSlots,
+  }));
+}
+
+function slotCountLabel(count: number): string {
+  return count === 1 ? "1 ledig tid" : `${count} ledige tider`;
+}
+
 export function BookingForm({
   advisors,
   initialAdvisorId = null,
@@ -59,8 +101,12 @@ export function BookingForm({
   );
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [duration, setDuration] = useState<number>(DEFAULT_BOOKING_DURATION);
-  const [days, setDays] = useState<AvailabilityDayView[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [availability, setAvailability] = useState<Map<string, AvailabilityEntry>>(
+    () => new Map(),
+  );
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [weekIndex, setWeekIndex] = useState(0);
+  const [loadingKey, setLoadingKey] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotView | null>(
     null,
@@ -74,18 +120,99 @@ export function BookingForm({
 
   const requestId = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
+  // Mirrors the state map so handlers can read the cache synchronously.
+  const availabilityRef = useRef<Map<string, AvailabilityEntry>>(new Map());
+
+  useEffect(() => {
+    return () => {
+      controllerRef.current?.abort();
+    };
+  }, []);
 
   const selectedAdvisor =
     advisors.find((advisor) => advisor.id === advisorId) ?? null;
   const categories = selectedAdvisor?.categories ?? [];
-  const daysWithSlots = days.filter((day) => day.slots.length > 0);
   const hasSelection = advisorId !== null && categoryId !== null;
+  const cacheKey =
+    advisorId !== null ? availabilityKey(advisorId, duration) : null;
+  const currentEntry = cacheKey
+    ? availability.get(cacheKey) ?? null
+    : null;
+  const days = currentEntry?.days ?? [];
+  const dateOptions = toDateOptions(days);
+  const weekCount = Math.max(1, Math.ceil(dateOptions.length / WEEK_LENGTH));
+  const activeWeekIndex = Math.min(weekIndex, weekCount - 1);
+  const weekOptions = dateOptions.slice(
+    activeWeekIndex * WEEK_LENGTH,
+    (activeWeekIndex + 1) * WEEK_LENGTH,
+  );
+  const selectedDay = selectedDate
+    ? days.find((day) => day.date === selectedDate) ?? null
+    : null;
+  const locationGroups = groupSlotsByLocation(selectedDay?.slots ?? []);
+  const hasAnySlots = days.some((day) => day.slots.length > 0);
+  const loading = loadingKey !== null && loadingKey === cacheKey;
+
+  function rememberAvailability(key: string, entry: AvailabilityEntry) {
+    const next = new Map(availabilityRef.current);
+
+    next.set(key, entry);
+    availabilityRef.current = next;
+    setAvailability(next);
+  }
+
+  function showFirstAvailable(nextDays: AvailabilityDayView[]) {
+    const index = nextDays.findIndex((day) => day.slots.length > 0);
+
+    setSelectedDate(index >= 0 ? nextDays[index].date : null);
+    setSelectedSlot(null);
+    setWeekIndex(index >= 0 ? Math.floor(index / WEEK_LENGTH) : 0);
+  }
+
+  function keepDateWhenPossible(nextDays: AvailabilityDayView[]) {
+    const index = selectedDate
+      ? nextDays.findIndex(
+          (day) => day.date === selectedDate && day.slots.length > 0,
+        )
+      : -1;
+
+    if (index >= 0) {
+      setWeekIndex(Math.floor(index / WEEK_LENGTH));
+      return;
+    }
+
+    showFirstAvailable(nextDays);
+  }
+
+  function resetSlotSelection() {
+    controllerRef.current?.abort();
+    requestId.current += 1;
+    setLoadingKey(null);
+    setSelectedDate(null);
+    setSelectedSlot(null);
+    setWeekIndex(0);
+  }
 
   async function loadAvailability(
     nextAdvisorId: number,
     nextCategoryId: number,
     nextDuration: number,
+    mode: "reset" | "keep",
+    options: { force?: boolean } = {},
   ) {
+    const key = availabilityKey(nextAdvisorId, nextDuration);
+    const cached = availabilityRef.current.get(key);
+
+    if (cached && !options.force) {
+      setLoadError(null);
+
+      if (mode === "reset") {
+        showFirstAvailable(cached.days);
+      }
+
+      return;
+    }
+
     controllerRef.current?.abort();
     const controller = new AbortController();
     controllerRef.current = controller;
@@ -93,10 +220,12 @@ export function BookingForm({
     const currentRequest = requestId.current + 1;
     requestId.current = currentRequest;
 
-    setLoading(true);
+    setLoadingKey(key);
     setLoadError(null);
 
     try {
+      // No from/to: the API returns the whole 30-day horizon, so switching
+      // dates never needs another request.
       const params = new URLSearchParams({
         advisorId: String(nextAdvisorId),
         categoryId: String(nextCategoryId),
@@ -111,13 +240,19 @@ export function BookingForm({
         throw new Error("Availability request failed");
       }
 
-      const data = (await response.json()) as AvailabilityResponse;
+      const data = (await response.json()) as AvailabilityEntry;
 
       if (requestId.current !== currentRequest) {
         return;
       }
 
-      setDays(data.days);
+      rememberAvailability(key, data);
+
+      if (mode === "keep") {
+        keepDateWhenPossible(data.days);
+      } else {
+        showFirstAvailable(data.days);
+      }
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return;
@@ -127,13 +262,12 @@ export function BookingForm({
         return;
       }
 
-      setDays([]);
       setLoadError(
         "Vi klarte ikke å hente ledige tider akkurat nå. Prøv igjen om litt.",
       );
     } finally {
       if (requestId.current === currentRequest) {
-        setLoading(false);
+        setLoadingKey(null);
       }
     }
   }
@@ -141,10 +275,9 @@ export function BookingForm({
   function chooseAdvisor(value: string) {
     const nextId = Number(value) || null;
 
+    resetSlotSelection();
     setAdvisorId(nextId);
     setCategoryId(null);
-    setSelectedSlot(null);
-    setDays([]);
     setErrors((current) => ({ ...current, advisorId: "", categoryId: "" }));
   }
 
@@ -152,23 +285,32 @@ export function BookingForm({
     const nextId = Number(value) || null;
 
     setCategoryId(nextId);
-    setSelectedSlot(null);
-    setDays([]);
     setErrors((current) => ({ ...current, categoryId: "" }));
 
-    if (advisorId !== null && nextId !== null) {
-      void loadAvailability(advisorId, nextId, duration);
+    if (advisorId === null || nextId === null) {
+      return;
+    }
+
+    // Availability does not depend on the category, so a cached advisor and
+    // duration is reused when only the category changes.
+    if (!availabilityRef.current.has(availabilityKey(advisorId, duration))) {
+      void loadAvailability(advisorId, nextId, duration, "reset");
     }
   }
 
   function chooseDuration(minutes: number) {
+    resetSlotSelection();
     setDuration(minutes);
-    setSelectedSlot(null);
-    setDays([]);
 
     if (advisorId !== null && categoryId !== null) {
-      void loadAvailability(advisorId, categoryId, minutes);
+      void loadAvailability(advisorId, categoryId, minutes, "reset");
     }
+  }
+
+  function chooseDate(date: string) {
+    setSelectedDate(date);
+    setSelectedSlot(null);
+    setErrors((current) => ({ ...current, startAt: "" }));
   }
 
   async function submitBooking(event: FormEvent) {
@@ -218,7 +360,9 @@ export function BookingForm({
           setSelectedSlot(null);
 
           if (advisorId !== null && categoryId !== null) {
-            await loadAvailability(advisorId, categoryId, duration);
+            await loadAvailability(advisorId, categoryId, duration, "keep", {
+              force: true,
+            });
           }
 
           return;
@@ -253,6 +397,7 @@ export function BookingForm({
   }
 
   const summaryErrors = Object.entries(errors).filter(([, message]) => message);
+  const selectedLocation = selectedSlot?.locationName ?? "Sted avklares";
 
   return (
     <form className="booking-form" onSubmit={submitBooking} noValidate>
@@ -346,7 +491,7 @@ export function BookingForm({
           </Heading>
           <Paragraph className="slot-panel__intro" data-size="sm">
             {hasSelection
-              ? "Velg en tid som passer. Tidene er i norsk tid."
+              ? "Velg dato og en tid som passer. Tidene er i norsk tid."
               : "Velg rådgiver og kategori for å se ledige tider."}
           </Paragraph>
 
@@ -362,48 +507,171 @@ export function BookingForm({
             </Alert>
           ) : null}
 
-          {loading ? <Paragraph role="status">Henter ledige tider …</Paragraph> : null}
-
-          {!loading &&
-          hasSelection &&
-          !loadError &&
-          daysWithSlots.length === 0 ? (
-            <Paragraph>Ingen ledige tider i denne perioden.</Paragraph>
+          {loading ? (
+            <div className="slot-skeleton" role="status">
+              <span className="visually-hidden">Henter ledige tider …</span>
+              <div className="slot-skeleton__dates" aria-hidden="true">
+                {Array.from({ length: WEEK_LENGTH }, (_, index) => (
+                  <span className="slot-skeleton__date" key={index} />
+                ))}
+              </div>
+              <div className="slot-skeleton__chips" aria-hidden="true">
+                {Array.from({ length: 8 }, (_, index) => (
+                  <span className="slot-skeleton__chip" key={index} />
+                ))}
+              </div>
+            </div>
           ) : null}
 
-          {!loading && daysWithSlots.length > 0 ? (
-            <div className="slot-days">
-              {daysWithSlots.map((day) => (
-                <fieldset className="slot-day" key={day.date}>
-                  <legend>{formatDateLabel(day.date)}</legend>
-                  <div className="slot-options">
-                    {day.slots.map((slot) => (
-                      <label className="slot-option" key={slot.startAt}>
+          {!loading && hasSelection && !loadError && !hasAnySlots ? (
+            <Paragraph>
+              Ingen ledige tider for valgt lengde. Prøv en annen lengde eller
+              rådgiver.
+            </Paragraph>
+          ) : null}
+
+          {!loading && !loadError && hasAnySlots ? (
+            <>
+              <Fieldset className="date-fieldset">
+                <Fieldset.Legend>Dato</Fieldset.Legend>
+                <div className="date-strip">
+                  <div className="date-strip__nav">
+                    <Button
+                      type="button"
+                      variant="tertiary"
+                      data-size="sm"
+                      onClick={() => setWeekIndex(activeWeekIndex - 1)}
+                      disabled={activeWeekIndex === 0}
+                    >
+                      <NavArrowLeft width={18} height={18} aria-hidden="true" />
+                      Forrige uke
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="tertiary"
+                      data-size="sm"
+                      onClick={() => setWeekIndex(activeWeekIndex + 1)}
+                      disabled={activeWeekIndex >= weekCount - 1}
+                    >
+                      Neste uke
+                      <NavArrowRight width={18} height={18} aria-hidden="true" />
+                    </Button>
+                  </div>
+
+                  <div className="date-options">
+                    {weekOptions.map((option) => (
+                      <label
+                        key={option.date}
+                        className="date-option"
+                        data-selected={
+                          option.date === selectedDate ? "true" : "false"
+                        }
+                        data-disabled={option.disabled ? "true" : "false"}
+                      >
                         <input
+                          className="visually-hidden"
                           type="radio"
-                          name="slot"
-                          value={slot.startAt}
-                          checked={selectedSlot?.startAt === slot.startAt}
-                          onChange={() => {
-                            setSelectedSlot(slot);
-                            setErrors((current) => ({
-                              ...current,
-                              startAt: "",
-                            }));
-                          }}
+                          name="date"
+                          value={option.date}
+                          checked={option.date === selectedDate}
+                          disabled={option.disabled}
+                          onChange={() => chooseDate(option.date)}
                         />
-                        <span className="slot-option__time">
-                          kl. {formatTime(new Date(slot.startAt))}
+                        <span className="date-option__date">
+                          {formatDateLabel(option.date)}
                         </span>
-                        <span className="slot-option__meta">
-                          {slot.locationName ?? "Sted avklares"}
+                        <span className="date-option__meta">
+                          {option.disabled
+                            ? "Ingen ledige tider"
+                            : slotCountLabel(option.slotCount)}
                         </span>
                       </label>
                     ))}
                   </div>
-                </fieldset>
-              ))}
-            </div>
+                </div>
+              </Fieldset>
+
+              {selectedDay ? (
+                locationGroups.length > 0 ? (
+                  <div className="slot-times">
+                    {locationGroups.length > 1 ? null : (
+                      <Paragraph className="slot-location" data-size="sm">
+                        Sted: {locationGroups[0]?.name}
+                      </Paragraph>
+                    )}
+
+                    <Fieldset>
+                      <Fieldset.Legend>Tid</Fieldset.Legend>
+                      {locationGroups.map((group) => (
+                        <div className="slot-group" key={group.name}>
+                          {locationGroups.length > 1 ? (
+                            <Heading level={4} data-size="xs">
+                              {group.name}
+                            </Heading>
+                          ) : null}
+                          <div className="slot-chips">
+                            {group.slots.map((slot) => {
+                              const isSelected =
+                                selectedSlot?.startAt === slot.startAt;
+
+                              return (
+                                <label
+                                  key={slot.startAt}
+                                  className="slot-chip"
+                                  data-selected={
+                                    isSelected ? "true" : "false"
+                                  }
+                                >
+                                  <input
+                                    className="visually-hidden"
+                                    type="radio"
+                                    name="slot"
+                                    value={slot.startAt}
+                                    checked={isSelected}
+                                    onChange={() => {
+                                      setSelectedSlot(slot);
+                                      setErrors((current) => ({
+                                        ...current,
+                                        startAt: "",
+                                      }));
+                                    }}
+                                  />
+                                  <span>kl. {formatTime(new Date(slot.startAt))}</span>
+                                  {isSelected ? (
+                                    <Check
+                                      width={16}
+                                      height={16}
+                                      aria-hidden="true"
+                                    />
+                                  ) : null}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </Fieldset>
+
+                    {selectedSlot && selectedDay ? (
+                      <Paragraph
+                        className="slot-summary"
+                        data-size="sm"
+                        aria-live="polite"
+                      >
+                        Valgt: {formatDateLabel(selectedDay.date)} kl.{" "}
+                        {formatTime(new Date(selectedSlot.startAt))}–
+                        {formatTime(new Date(selectedSlot.endAt))},{" "}
+                        {selectedLocation}
+                      </Paragraph>
+                    ) : null}
+                  </div>
+                ) : (
+                  <Paragraph>
+                    Ingen ledige tider denne dagen. Velg en annen dato.
+                  </Paragraph>
+                )
+              ) : null}
+            </>
           ) : null}
         </div>
       </div>

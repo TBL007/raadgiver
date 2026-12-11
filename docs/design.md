@@ -46,7 +46,10 @@ vanskelig å se.
 4. Sosialpedagogisk boks: «Trenger du noen å snakke med?».
 5. «Rådgivere» med ett kort per rådgiver.
 6. «Bestill time»: rådgiver, kategori og lengde til venstre og ledige tider til
-   høyre, deretter grunn, navn og e-post.
+   høyre, deretter grunn, navn og e-post. Ledige tider velges datoførst: en
+   datostripe med sju dager om gangen og «Forrige uke»/«Neste uke», og deretter
+   kompakte tidsbrikker for den valgte datoen. Dager uten tider er deaktiverte
+   og merket med teksten «Ingen ledige tider».
 7. «Kontakt oss» med telefon, e-post og besøksadresse.
 
 ### Ressurser

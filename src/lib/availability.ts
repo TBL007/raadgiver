@@ -1,4 +1,8 @@
-import { osloDateTimeToUtc, toOsloDateString } from "./time";
+import {
+  getOsloParts,
+  osloDateTimeToUtc,
+  toOsloDateString,
+} from "./time";
 
 /** All bookings occupy the advisor's time in 15-minute blocks. */
 export const SLOT_MINUTES = 15;
@@ -57,6 +61,27 @@ export type AvailabilityDayView = {
   date: string;
   slots: AvailabilitySlotView[];
 };
+
+/**
+ * One entry in the date picker. Days without free times stay visible but are
+ * disabled, and the state is also carried in the text shown next to the date.
+ */
+export type AvailabilityDateOption = {
+  date: string;
+  slotCount: number;
+  disabled: boolean;
+};
+
+/** Summarizes availability days for the date strip in the booking form. */
+export function toDateOptions(
+  days: ReadonlyArray<{ date: string; slots: ReadonlyArray<unknown> }>,
+): AvailabilityDateOption[] {
+  return days.map((day) => ({
+    date: day.date,
+    slotCount: day.slots.length,
+    disabled: day.slots.length === 0,
+  }));
+}
 
 export type ComputeAvailabilityInput = {
   rules: AvailabilityRuleInput[];
@@ -251,10 +276,21 @@ export function computeDayIntervals(
 }
 
 /**
- * Turns the intervals for a day into concrete 15-minute grid slots. Slots that
- * have already started are dropped, and slots overlapping an occupied block
- * are skipped. Ambiguous or non-existent wall-clock times around a DST change
- * are de-duplicated by their UTC instant.
+ * Turns the intervals for a day into concrete slots. Windows are normalized
+ * first, so adjacent and overlapping windows are merged for the same location
+ * and no minute is offered twice.
+ *
+ * Offered start times are aligned to the booking length: `windowStart + n x
+ * durationMinutes`. A slot is only offered when the whole appointment fits
+ * inside the window and does not overlap an occupied 15-minute block.
+ *
+ * `startStepMinutes` defaults to the booking duration. The booking service
+ * passes 15 instead, because a request may start anywhere on the 15-minute
+ * grid as long as the whole appointment fits and is free.
+ *
+ * Slots that have already started are dropped. Non-existent wall-clock times
+ * around the spring DST change are skipped, and ambiguous times around the
+ * autumn change are de-duplicated by their UTC instant.
  */
 export function generateSlotsForDay(
   date: string,
@@ -262,22 +298,37 @@ export function generateSlotsForDay(
   durationMinutes: number,
   bookedSlotStarts: Set<string>,
   now: Date,
+  startStepMinutes: number = durationMinutes,
 ): AvailabilitySlot[] {
   const slots: AvailabilitySlot[] = [];
   const seenStarts = new Set<string>();
   const blocksPerSlot = durationMinutes / SLOT_MINUTES;
+  const step = Math.max(SLOT_MINUTES, startStepMinutes);
 
-  for (const interval of intervals) {
+  for (const interval of normalizeIntervals(intervals)) {
     for (
       let startMinute = interval.startMinute;
       startMinute + durationMinutes <= interval.endMinute;
-      startMinute += SLOT_MINUTES
+      startMinute += step
     ) {
       let start: Date;
 
       try {
         start = osloDateTimeToUtc(date, startMinute);
       } catch {
+        continue;
+      }
+
+      // Around the spring DST change some wall-clock times do not exist. The
+      // converter resolves them to the next valid instant, which would move
+      // the slot out of its window and out of order, so drop them instead.
+      if (toOsloDateString(start) !== date) {
+        continue;
+      }
+
+      const parts = getOsloParts(start);
+
+      if (parts.hour * 60 + parts.minute !== startMinute) {
         continue;
       }
 
@@ -359,6 +410,9 @@ export function computeAvailability({
 /**
  * Finds the exact slot a booking request points at, or null when the time is
  * not offered. Used by the booking service to validate the request server-side.
+ *
+ * Requests are accepted on the full 15-minute grid, so alignment only decides
+ * which times the UI offers. Any free 15-minute start inside a window is valid.
  */
 export function findAvailableSlot(
   date: string,
@@ -376,6 +430,7 @@ export function findAvailableSlot(
     durationMinutes,
     bookedSlotStarts,
     now,
+    SLOT_MINUTES,
   );
 
   return slots.find((slot) => slot.startAt === startAt) ?? null;

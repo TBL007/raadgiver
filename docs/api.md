@@ -53,7 +53,7 @@ Beregner ledige tider for én rådgiver og én kategori.
 | `advisorId` | ja | Rådgiverens id |
 | `categoryId` | ja | Kategori rådgiveren tilbyr |
 | `from` | nei | Første dato, `YYYY-MM-DD`. Standard er i dag |
-| `to` | nei | Siste dato, `YYYY-MM-DD`. Standard er `from` + 21 dager |
+| `to` | nei | Siste dato, `YYYY-MM-DD`. Standard er `from` + 30 dager |
 | `duration` | nei | 15, 30 eller 45 minutter. Standard er 30 |
 
 ```json
@@ -81,8 +81,19 @@ Beregner ledige tider for én rådgiver og én kategori.
 ```
 
 Tidene er i UTC. Klienten viser dem i `Europe/Oslo`. Rådgiveren må være aktiv og
-tilby kategorien, ellers blir listen tom. Dager uten ledige tider er filtrert
-bort.
+tilby kategorien, ellers blir listen tom. Hver dag har en `date` i Oslo-tid, og
+`startAt` er alltid et tidspunkt som hører til den datoen, også rundt
+sommer- og vintertid. Dager uten ledige tider returneres med tom `slots`-liste,
+slik at klienten kan vise dem som deaktiverte i datovelgeren.
+
+Starttidene er tilpasset lengden: `vinduStart + n × duration`. Et vindu
+09:00–12:00 gir 09:00, 09:30, 10:00 … for 30 minutter og 09:00, 09:45, 10:30,
+11:15 for 45 minutter. Vinduer som er kortere enn timen, gir ingen tider.
+
+`POST /api/bookings` er strengere på én måte og mer fleksibel på en annen: en
+forespørsel godtas så lenge starttiden ligger på 15-minuttersrutenettet, hele
+timen får plass i et vindu og ingen `bookingSlot` er opptatt. Tilpasningen over
+styrer bare hvilke tider grensesnittet tilbyr.
 
 | Status | `error` | Betydning |
 | --- | --- | --- |

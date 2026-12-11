@@ -95,8 +95,9 @@ scripts/          seed og server-skript
 ## Hva som er bygget
 
 - Forside med hero, steg, hjelpekort, rådgiverkort og bestillingsskjema.
-- Bestillingsflyt: velg rådgiver, kategori, lengde og ledig tid, fyll inn navn,
-  e-post og en valgfri grunn, og få en personlig bekreftelsesside.
+- Bestillingsflyt: velg rådgiver, kategori og lengde, deretter dato og tid,
+  fyll inn navn, e-post og en valgfri grunn, og få en personlig
+  bekreftelsesside.
 - `/ressurser` med søk og temafilter, servert i Next.js.
 - `/time/[token]` med personlig lenke. Endre og avbestill er plassholdere i denne
   fasen.
