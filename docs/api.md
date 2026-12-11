@@ -111,12 +111,21 @@ Oppretter en bestilling og returnerer den personlige lenken én gang.
   "durationMinutes": 30,
   "studentName": "Kari Elev",
   "studentEmail": "kari@example.test",
-  "reason": "Jeg vil vite mer om studier i utlandet."
+  "reason": "Jeg vil vite mer om studier i utlandet.",
+  "replaces": "…"
 }
 ```
 
 `reason` er valgfri og kan ha maks 500 tegn. Alle felt valideres med Zod, og
 kategorien må tilhørende rådgiveren.
+
+`replaces` er valgfri. Den inneholder den personlige lenken til timen eleven
+endrer. Den gamle timen låses, frigjøres og merkes som avbestilt i samme
+transaksjon som den nye timen opprettes. Den nye timen får `replacesBookingId`
+pekende på den gamle, og den gamle får `cancelReason` «Endret til ny tid» og
+`sequence` økt med én. Feiler den nye tiden, rulles alt tilbake, også den gamle
+timen. Ved endring sendes én `changed`-e-post til elev og rådgiver, ikke en
+separat avbestillings-e-post.
 
 Svar `201`:
 
@@ -140,11 +149,63 @@ Svar `201`:
 | 400 | `invalidRequest` | Kategorien tilbys ikke av rådgiveren |
 | 404 | `advisorUnavailable` | Rådgiveren er inaktiv eller finnes ikke |
 | 409 | `slotTaken` | Tiden ble tatt av noen andre |
+| 409 | `replacesInvalid` | Lenken i `replaces` kan ikke endres lenger |
 | 500 | `internalError` | Uventet feil |
 
 Ved `409` skal klienten hente ledige tider på nytt og be eleven velge en annen
 tid. Bestillingen og alle `bookingSlot`-radene skrives i én transaksjon.
 E-post sendes ikke i denne forespørselen.
+
+### `GET /api/bookings/:token/prefill`
+
+Returnerer opplysningene som skal fylle ut skjemaet når eleven endrer timen.
+
+```json
+{
+  "advisorId": 1,
+  "categoryId": 1,
+  "durationMinutes": 30,
+  "studentName": "Kari Elev",
+  "studentEmail": "kari@example.test",
+  "reason": "Jeg vil vite mer om studier i utlandet."
+}
+```
+
+Ruten svarer `404 notFound` for ukjent eller utløpt lenke, og `409 notAvailable`
+når timen ikke lenger kan endres (for sent, avbestilt, endret eller
+gjennomført). Klienten skal da falle tilbake til et vanlig bestillingsskjema.
+
+### `POST /api/bookings/:token/cancel`
+
+Avbestiller timen. Kroppen er valgfri:
+
+```json
+{ "reason": "Jeg ble syk." }
+```
+
+`reason` kan ha maks 500 tegn. Avbestillingen krever at timen fortsatt kan
+endres, altså at den er `upcoming` og utenfor `CANCEL_DEADLINE_HOURS`. Alt skjer
+i én transaksjon med radlås: status settes til `cancelledByStudent`,
+`cancelledAt` og `cancelReason` skrives, `sequence` økes, `bookingSlot`-radene
+slettes, ventende påminnelser merkes `skipped`, og én `cancelled`-e-post per
+mottaker legges i outboxen. Radlåsen gjør samtidige avbestillinger trygge: bare
+én lykkes.
+
+| Status | `error` | Betydning |
+| --- | --- | --- |
+| 400 | `invalidJson` | Kroppen er ikke gyldig JSON |
+| 400 | `invalidRequest` | `reason` er for lang |
+| 404 | `notFound` | Ukjent eller utløpt lenke |
+| 409 | `tooLate` | Fristen er passert eller timen er gjennomført |
+| 409 | `alreadyCancelled` | Timen er allerede avbestilt eller endret |
+| 500 | `internalError` | Uventet feil |
+
+Svar `200`:
+
+```json
+{ "status": "cancelled", "bookingId": "0b7c2d6e-6f4c-4c1e-9d0f-8c5f5a1f2b3c" }
+```
+
 
 ### `GET /api/resources`
 

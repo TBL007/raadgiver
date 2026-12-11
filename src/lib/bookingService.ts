@@ -1,13 +1,15 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   advisor,
+  auditLog,
   booking,
   bookingSlot,
   emailOutbox,
   location,
   user,
+  type EmailType,
 } from "@/db/schema";
 import {
   BOOKING_DURATIONS,
@@ -23,8 +25,18 @@ import {
 } from "@/lib/availabilityService";
 import { getAdvisorCategory } from "@/lib/advisorService";
 import { buildManageUrl } from "@/lib/appUrl";
+import {
+  canManageBooking,
+  getCancelDeadlineHours,
+  resolveBookingState,
+  type BookingLifecycleState,
+} from "@/lib/bookingState";
 import { db } from "@/lib/db";
-import { renderBookingEmail } from "@/lib/emailTemplates";
+import {
+  renderBookingEmail,
+  type BookingEmailDetails,
+  type EmailRecipientRole,
+} from "@/lib/emailTemplates";
 import { generateManageToken, hashManageToken } from "@/lib/token";
 import { toOsloDateString } from "@/lib/time";
 
@@ -48,6 +60,21 @@ export class SlotTakenError extends Error {
   }
 }
 
+/**
+ * Errors when the personal token cannot be used for the requested operation.
+ * The codes are intentionally coarse: an expired link is reported as
+ * `notFound`, so the endpoint does not reveal whether a token once existed.
+ */
+export class BookingTokenError extends Error {
+  code: "notFound" | "tooLate" | "alreadyCancelled";
+
+  constructor(code: BookingTokenError["code"], message: string) {
+    super(message);
+    this.name = "BookingTokenError";
+    this.code = code;
+  }
+}
+
 export type CreateBookingInput = {
   advisorId: number;
   categoryId: number;
@@ -57,6 +84,8 @@ export type CreateBookingInput = {
   studentEmail: string;
   reason?: string | null;
   studentPhone?: string | null;
+  /** Token for the booking this request replaces, when the student changes. */
+  replacesToken?: string | null;
 };
 
 export type CreatedBooking = {
@@ -66,6 +95,7 @@ export type CreatedBooking = {
   endAt: string;
   locationName: string;
   locationAddress: string;
+  replacedBookingId: string | null;
 };
 
 function isBookingDuration(value: number): value is BookingDuration {
@@ -83,9 +113,48 @@ export function isDuplicateKeyError(error: unknown): boolean {
   );
 }
 
+type EmailContext = Omit<BookingEmailDetails, "type" | "recipientRole">;
+
+function buildOutboxRow({
+  bookingId,
+  type,
+  recipient,
+  recipientRole,
+  details,
+  sendAfter,
+}: {
+  bookingId: string;
+  type: EmailType;
+  recipient: string;
+  recipientRole: EmailRecipientRole;
+  details: EmailContext;
+  sendAfter: Date;
+}): typeof emailOutbox.$inferInsert {
+  const rendered = renderBookingEmail({
+    ...details,
+    type,
+    recipientRole,
+  });
+
+  return {
+    bookingId,
+    type,
+    recipient,
+    status: "pending",
+    attempts: 0,
+    sendAfter,
+    bodyHtml: rendered.html,
+    bodyText: rendered.text,
+  };
+}
+
 /**
  * Creates a booking, its occupied 15-minute slots and the queued emails in one
  * transaction. A duplicate key on `bookingSlot` means the time was taken.
+ *
+ * When `replacesToken` is set, the old booking is locked and freed in the same
+ * transaction. The old booking stays untouched if anything about the new time
+ * fails, because the whole transaction rolls back.
  */
 export async function createBooking(
   input: CreateBookingInput,
@@ -116,6 +185,7 @@ export async function createBooking(
       id: advisor.id,
       active: advisor.active,
       name: user.name,
+      email: user.email,
     })
     .from(advisor)
     .innerJoin(user, eq(advisor.userId, user.id))
@@ -127,6 +197,7 @@ export async function createBooking(
   }
 
   const advisorName = advisorRows[0].name;
+  const advisorEmail = advisorRows[0].email;
 
   const chosenCategory = await getAdvisorCategory(
     input.advisorId,
@@ -140,12 +211,39 @@ export async function createBooking(
     );
   }
 
+  // Fail early with a useful code when the token cannot be changed. The
+  // transaction below locks the row and repeats the check.
+  const replacesToken = input.replacesToken?.trim() || null;
+  const replacedBooking = replacesToken
+    ? await getBookingByToken(replacesToken, now)
+    : null;
+
+  if (replacesToken && !replacedBooking) {
+    throw new BookingTokenError("notFound", "The replaced booking was not found.");
+  }
+
+  if (replacedBooking && !canManageBooking(replacedBooking.state)) {
+    throw new BookingTokenError(
+      replacedBooking.state === "locked" ||
+        replacedBooking.state === "completed"
+        ? "tooLate"
+        : "alreadyCancelled",
+      "The replaced booking can no longer be changed.",
+    );
+  }
+
+  const ignoreBookingId =
+    replacedBooking && replacedBooking.advisorId === input.advisorId
+      ? replacedBooking.id
+      : undefined;
+
   const slot = await getBookableSlot(
     input.advisorId,
     date,
     start.toISOString(),
     input.durationMinutes,
     now,
+    ignoreBookingId,
   );
 
   if (!slot) {
@@ -167,7 +265,8 @@ export async function createBooking(
     );
   }
 
-  const locationId = slot.locationId ?? (await getFallbackLocationId(input.advisorId));
+  const locationId =
+    slot.locationId ?? (await getFallbackLocationId(input.advisorId));
 
   if (!locationId) {
     throw new BookingError(
@@ -197,6 +296,7 @@ export async function createBooking(
   const manageTokenHash = hashManageToken(manageToken);
   const manageUrl = buildManageUrl(manageToken);
   const end = new Date(start.getTime() + input.durationMinutes * 60 * 1000);
+  const reason = input.reason?.trim() ? input.reason.trim() : null;
 
   const slots = Array.from(
     { length: input.durationMinutes / SLOT_MINUTES },
@@ -207,7 +307,8 @@ export async function createBooking(
     }),
   );
 
-  const emailDetails = {
+  const changed = Boolean(replacedBooking);
+  const emailDetails: EmailContext = {
     studentName: input.studentName,
     advisorName,
     categoryName: chosenCategory.name,
@@ -216,58 +317,148 @@ export async function createBooking(
     durationMinutes: input.durationMinutes,
     locationName: place.name,
     locationAddress: place.address,
-    reason: input.reason?.trim() ? input.reason.trim() : null,
+    reason,
     manageUrl,
   };
-  const confirmation = renderBookingEmail({
-    ...emailDetails,
-    type: "confirmation",
-    recipientRole: "student",
-  });
-  const reminder = renderBookingEmail({
-    ...emailDetails,
-    type: "reminder",
-    recipientRole: "student",
-  });
 
   const reminderSendAfter = new Date(start.getTime() - 24 * 60 * 60 * 1000);
-  const outboxRows: {
-    bookingId: string;
-    type: "confirmation" | "reminder";
-    recipient: string;
-    status: "pending";
-    attempts: number;
-    sendAfter: Date;
-    bodyHtml: string;
-    bodyText: string;
-  }[] = [
-    {
-      bookingId,
-      type: "confirmation",
-      recipient: input.studentEmail,
-      status: "pending",
-      attempts: 0,
-      sendAfter: now,
-      bodyHtml: confirmation.html,
-      bodyText: confirmation.text,
-    },
-  ];
+  const outboxRows: (typeof emailOutbox.$inferInsert)[] = [];
+
+  if (changed) {
+    // One "changed" email per recipient replaces a separate cancellation, so
+    // the student and advisor only get the new time in one message.
+    outboxRows.push(
+      buildOutboxRow({
+        bookingId,
+        type: "changed",
+        recipient: input.studentEmail,
+        recipientRole: "student",
+        details: emailDetails,
+        sendAfter: now,
+      }),
+      buildOutboxRow({
+        bookingId,
+        type: "changed",
+        recipient: advisorEmail,
+        recipientRole: "advisor",
+        details: emailDetails,
+        sendAfter: now,
+      }),
+    );
+  } else {
+    outboxRows.push(
+      buildOutboxRow({
+        bookingId,
+        type: "confirmation",
+        recipient: input.studentEmail,
+        recipientRole: "student",
+        details: emailDetails,
+        sendAfter: now,
+      }),
+    );
+  }
 
   if (reminderSendAfter.getTime() > now.getTime()) {
-    outboxRows.push({
-      bookingId,
-      type: "reminder",
-      recipient: input.studentEmail,
-      status: "pending",
-      attempts: 0,
-      sendAfter: reminderSendAfter,
-      bodyHtml: reminder.html,
-      bodyText: reminder.text,
-    });
+    outboxRows.push(
+      buildOutboxRow({
+        bookingId,
+        type: "reminder",
+        recipient: input.studentEmail,
+        recipientRole: "student",
+        details: emailDetails,
+        sendAfter: reminderSendAfter,
+      }),
+    );
   }
 
   try {
     await db.transaction(async (tx) => {
+      if (replacesToken && replacedBooking) {
+        const lockedRows = await tx
+          .select({
+            id: booking.id,
+            status: booking.status,
+            advisorId: booking.advisorId,
+            startAt: booking.startAt,
+            endAt: booking.endAt,
+          })
+          .from(booking)
+          .where(eq(booking.manageTokenHash, hashManageToken(replacesToken)))
+          .for("update")
+          .limit(1);
+
+        const locked = lockedRows[0];
+
+        if (!locked) {
+          throw new BookingTokenError(
+            "notFound",
+            "The replaced booking was not found.",
+          );
+        }
+
+        const newer = await tx
+          .select({ id: booking.id })
+          .from(booking)
+          .where(eq(booking.replacesBookingId, locked.id))
+          .limit(1);
+
+        const state = resolveBookingState({
+          status: locked.status,
+          startAt: locked.startAt,
+          endAt: locked.endAt,
+          isReplaced: Boolean(newer[0]),
+          now,
+        });
+
+        if (!state) {
+          throw new BookingTokenError(
+            "notFound",
+            "The replaced booking has expired.",
+          );
+        }
+
+        if (!canManageBooking(state)) {
+          throw new BookingTokenError(
+            state === "locked" || state === "completed"
+              ? "tooLate"
+              : "alreadyCancelled",
+            "The replaced booking can no longer be changed.",
+          );
+        }
+
+        await tx
+          .delete(bookingSlot)
+          .where(eq(bookingSlot.bookingId, locked.id));
+
+        await tx
+          .update(booking)
+          .set({
+            status: "cancelledByStudent",
+            cancelledAt: now,
+            cancelReason: "Endret til ny tid",
+            sequence: sql`${booking.sequence} + 1`,
+          })
+          .where(eq(booking.id, locked.id));
+
+        await tx
+          .update(emailOutbox)
+          .set({ status: "skipped" })
+          .where(
+            and(
+              eq(emailOutbox.bookingId, locked.id),
+              eq(emailOutbox.type, "reminder"),
+              eq(emailOutbox.status, "pending"),
+            ),
+          );
+
+        await tx.insert(auditLog).values({
+          action: "booking.changed",
+          entityType: "booking",
+          entityId: locked.id,
+          metadata: { newBookingId: bookingId },
+        });
+      }
+
       await tx.insert(booking).values({
         id: bookingId,
         advisorId: input.advisorId,
@@ -279,12 +470,13 @@ export async function createBooking(
         durationMinutes: input.durationMinutes,
         categoryId: chosenCategory.id,
         categoryName: chosenCategory.name,
-        reason: input.reason?.trim() ? input.reason.trim() : null,
+        reason,
         status: "booked",
         locationId,
         locationName: place.name,
         locationAddress: place.address,
         manageTokenHash,
+        replacesBookingId: replacedBooking?.id ?? null,
       });
 
       await tx.insert(bookingSlot).values(slots);
@@ -305,7 +497,276 @@ export async function createBooking(
     endAt: end.toISOString(),
     locationName: place.name,
     locationAddress: place.address,
+    replacedBookingId: replacedBooking?.id ?? null,
   };
+}
+
+export type BookingManagementView = {
+  id: string;
+  advisorId: number;
+  categoryId: number | null;
+  studentName: string;
+  studentEmail: string;
+  advisorName: string;
+  advisorEmail: string;
+  startAt: Date;
+  endAt: Date;
+  durationMinutes: number;
+  status: string;
+  categoryName: string | null;
+  reason: string | null;
+  locationName: string;
+  locationAddress: string;
+  sequence: number;
+  cancellationReason: string | null;
+  state: BookingLifecycleState;
+  cancelDeadlineHours: number;
+};
+
+/**
+ * Looks up a booking by the plain management token and hashes it first.
+ * Returns null for unknown tokens and for links that expired seven days after
+ * the booking ended.
+ */
+export async function getBookingByToken(
+  token: string,
+  now = new Date(),
+): Promise<BookingManagementView | null> {
+  const rows = await db
+    .select({
+      id: booking.id,
+      advisorId: booking.advisorId,
+      categoryId: booking.categoryId,
+      studentName: booking.studentName,
+      studentEmail: booking.studentEmail,
+      advisorName: user.name,
+      advisorEmail: user.email,
+      startAt: booking.startAt,
+      endAt: booking.endAt,
+      durationMinutes: booking.durationMinutes,
+      status: booking.status,
+      categoryName: booking.categoryName,
+      reason: booking.reason,
+      locationName: booking.locationName,
+      locationAddress: booking.locationAddress,
+      sequence: booking.sequence,
+      cancellationReason: booking.cancelReason,
+    })
+    .from(booking)
+    .innerJoin(advisor, eq(booking.advisorId, advisor.id))
+    .innerJoin(user, eq(advisor.userId, user.id))
+    .where(eq(booking.manageTokenHash, hashManageToken(token)))
+    .limit(1);
+
+  const row = rows[0];
+
+  if (!row) {
+    return null;
+  }
+
+  const newer = await db
+    .select({ id: booking.id })
+    .from(booking)
+    .where(eq(booking.replacesBookingId, row.id))
+    .limit(1);
+
+  const state = resolveBookingState({
+    status: row.status,
+    startAt: row.startAt,
+    endAt: row.endAt,
+    isReplaced: Boolean(newer[0]),
+    now,
+  });
+
+  if (!state) {
+    return null;
+  }
+
+  return {
+    ...row,
+    state,
+    cancelDeadlineHours: getCancelDeadlineHours(),
+  };
+}
+
+export type BookingPrefill = {
+  advisorId: number;
+  categoryId: number | null;
+  durationMinutes: number;
+  studentName: string;
+  studentEmail: string;
+  reason: string | null;
+};
+
+/** Values used to fill the booking form when the student changes a time. */
+export async function getBookingPrefill(
+  token: string,
+  now = new Date(),
+): Promise<BookingPrefill | null> {
+  const view = await getBookingByToken(token, now);
+
+  if (!view || !canManageBooking(view.state)) {
+    return null;
+  }
+
+  return {
+    advisorId: view.advisorId,
+    categoryId: view.categoryId,
+    durationMinutes: view.durationMinutes,
+    studentName: view.studentName,
+    studentEmail: view.studentEmail,
+    reason: view.reason,
+  };
+}
+
+export type CancelledBooking = {
+  bookingId: string;
+};
+
+/**
+ * Cancels a booking through the personal token. One transaction with a row
+ * lock makes repeated or concurrent cancellations safe: exactly one wins and
+ * the next one sees `alreadyCancelled`.
+ */
+export async function cancelBookingByToken(
+  token: string,
+  reason?: string | null,
+  now = new Date(),
+): Promise<CancelledBooking> {
+  const trimmedReason = reason?.trim() ? reason.trim() : null;
+
+  if (trimmedReason && trimmedReason.length > 500) {
+    throw new BookingError(
+      "invalidRequest",
+      "The cancellation reason is too long.",
+    );
+  }
+
+  const tokenHash = hashManageToken(token);
+
+  return db.transaction(async (tx) => {
+    const rows = await tx
+      .select({
+        id: booking.id,
+        advisorId: booking.advisorId,
+        studentName: booking.studentName,
+        studentEmail: booking.studentEmail,
+        advisorName: user.name,
+        advisorEmail: user.email,
+        startAt: booking.startAt,
+        endAt: booking.endAt,
+        durationMinutes: booking.durationMinutes,
+        status: booking.status,
+        categoryName: booking.categoryName,
+        reason: booking.reason,
+        locationName: booking.locationName,
+        locationAddress: booking.locationAddress,
+      })
+      .from(booking)
+      .innerJoin(advisor, eq(booking.advisorId, advisor.id))
+      .innerJoin(user, eq(advisor.userId, user.id))
+      .where(eq(booking.manageTokenHash, tokenHash))
+      .for("update")
+      .limit(1);
+
+    const row = rows[0];
+
+    if (!row) {
+      throw new BookingTokenError("notFound", "The booking was not found.");
+    }
+
+    const newer = await tx
+      .select({ id: booking.id })
+      .from(booking)
+      .where(eq(booking.replacesBookingId, row.id))
+      .limit(1);
+
+    const state = resolveBookingState({
+      status: row.status,
+      startAt: row.startAt,
+      endAt: row.endAt,
+      isReplaced: Boolean(newer[0]),
+      now,
+    });
+
+    if (!state) {
+      throw new BookingTokenError("notFound", "The booking has expired.");
+    }
+
+    if (!canManageBooking(state)) {
+      throw new BookingTokenError(
+        state === "locked" || state === "completed"
+          ? "tooLate"
+          : "alreadyCancelled",
+        "The booking can no longer be cancelled.",
+      );
+    }
+
+    await tx
+      .update(booking)
+      .set({
+        status: "cancelledByStudent",
+        cancelledAt: now,
+        cancelReason: trimmedReason,
+        sequence: sql`${booking.sequence} + 1`,
+      })
+      .where(eq(booking.id, row.id));
+
+    await tx.delete(bookingSlot).where(eq(bookingSlot.bookingId, row.id));
+
+    await tx
+      .update(emailOutbox)
+      .set({ status: "skipped" })
+      .where(
+        and(
+          eq(emailOutbox.bookingId, row.id),
+          eq(emailOutbox.type, "reminder"),
+          eq(emailOutbox.status, "pending"),
+        ),
+      );
+
+    const emailDetails: EmailContext = {
+      studentName: row.studentName,
+      advisorName: row.advisorName,
+      categoryName: row.categoryName,
+      startAt: row.startAt,
+      endAt: row.endAt,
+      durationMinutes: row.durationMinutes,
+      locationName: row.locationName,
+      locationAddress: row.locationAddress,
+      reason: row.reason,
+      cancellationReason: trimmedReason,
+      manageUrl: buildManageUrl(token),
+    };
+
+    await tx.insert(emailOutbox).values([
+      buildOutboxRow({
+        bookingId: row.id,
+        type: "cancelled",
+        recipient: row.studentEmail,
+        recipientRole: "student",
+        details: emailDetails,
+        sendAfter: now,
+      }),
+      buildOutboxRow({
+        bookingId: row.id,
+        type: "cancelled",
+        recipient: row.advisorEmail,
+        recipientRole: "advisor",
+        details: emailDetails,
+        sendAfter: now,
+      }),
+    ]);
+
+    await tx.insert(auditLog).values({
+      action: "booking.cancelledByStudent",
+      entityType: "booking",
+      entityId: row.id,
+      metadata: { reason: trimmedReason },
+    });
+
+    return { bookingId: row.id };
+  });
 }
 
 export type BookingDetails = {
@@ -324,33 +785,31 @@ export type BookingDetails = {
   createdAt: Date;
 };
 
-/** Looks up a booking by the plain management token and hashes it first. */
+/** Kept for the page until it moves to the lifecycle-aware lookup. */
 export async function getBookingByManageToken(
   token: string,
 ): Promise<BookingDetails | null> {
-  const rows = await db
-    .select({
-      id: booking.id,
-      studentName: booking.studentName,
-      studentEmail: booking.studentEmail,
-      advisorName: user.name,
-      startAt: booking.startAt,
-      endAt: booking.endAt,
-      durationMinutes: booking.durationMinutes,
-      status: booking.status,
-      categoryName: booking.categoryName,
-      reason: booking.reason,
-      locationName: booking.locationName,
-      locationAddress: booking.locationAddress,
-      createdAt: booking.createdAt,
-    })
-    .from(booking)
-    .innerJoin(advisor, eq(booking.advisorId, advisor.id))
-    .innerJoin(user, eq(advisor.userId, user.id))
-    .where(eq(booking.manageTokenHash, hashManageToken(token)))
-    .limit(1);
+  const view = await getBookingByToken(token);
 
-  return rows[0] ?? null;
+  if (!view) {
+    return null;
+  }
+
+  return {
+    id: view.id,
+    studentName: view.studentName,
+    studentEmail: view.studentEmail,
+    advisorName: view.advisorName,
+    startAt: view.startAt,
+    endAt: view.endAt,
+    durationMinutes: view.durationMinutes,
+    status: view.status,
+    categoryName: view.categoryName,
+    reason: view.reason,
+    locationName: view.locationName,
+    locationAddress: view.locationAddress,
+    createdAt: new Date(0),
+  };
 }
 
 export type AdminBookingRow = {

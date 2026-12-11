@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, eq, gte, lt, ne } from "drizzle-orm";
 import {
   advisor,
   availabilityException,
@@ -74,6 +74,7 @@ async function loadBookedStarts(
   advisorId: number,
   from: string,
   to: string,
+  ignoreBookingId?: string,
 ): Promise<Set<string>> {
   const rangeStart = osloDateTimeToUtc(from, 0);
   const rangeEnd = osloDateTimeToUtc(addDays(to, 1), 0);
@@ -86,6 +87,9 @@ async function loadBookedStarts(
         eq(bookingSlot.advisorId, advisorId),
         gte(bookingSlot.slotStart, rangeStart),
         lt(bookingSlot.slotStart, rangeEnd),
+        ignoreBookingId
+          ? ne(bookingSlot.bookingId, ignoreBookingId)
+          : undefined,
       ),
     );
 
@@ -176,6 +180,7 @@ export async function getBookableSlot(
   startAt: string,
   durationMinutes: number,
   now = new Date(),
+  ignoreBookingId?: string,
 ): Promise<AvailabilitySlotView | null> {
   if (!(await isAdvisorActive(advisorId))) {
     return null;
@@ -184,7 +189,7 @@ export async function getBookableSlot(
   const [rules, exceptions, booked, locations] = await Promise.all([
     loadRules(advisorId),
     loadExceptions(advisorId, date, date),
-    loadBookedStarts(advisorId, date, date),
+    loadBookedStarts(advisorId, date, date, ignoreBookingId),
     loadLocationMap(),
   ]);
 

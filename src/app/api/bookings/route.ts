@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { bookingRequestSchema } from "@/lib/bookingValidation";
 import {
   BookingError,
+  BookingTokenError,
   SlotTakenError,
   createBooking,
 } from "@/lib/bookingService";
@@ -53,6 +54,7 @@ export async function POST(request: Request) {
       studentName: parsed.data.studentName,
       studentEmail: parsed.data.studentEmail,
       reason: parsed.data.reason || null,
+      replacesToken: parsed.data.replaces ?? null,
     });
 
     const origin = new URL(request.url).origin;
@@ -68,6 +70,13 @@ export async function POST(request: Request) {
     if (error instanceof SlotTakenError) {
       return Response.json(
         { error: "slotTaken" },
+        { status: 409, headers },
+      );
+    }
+
+    if (error instanceof BookingTokenError) {
+      return Response.json(
+        { error: "replacesInvalid" },
         { status: 409, headers },
       );
     }

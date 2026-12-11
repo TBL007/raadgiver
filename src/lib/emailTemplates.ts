@@ -16,6 +16,8 @@ export type BookingEmailDetails = {
   locationName: string;
   locationAddress: string;
   reason: string | null;
+  /** Optional reason the student gave when cancelling. */
+  cancellationReason?: string | null;
   manageUrl: string;
 };
 
@@ -96,6 +98,10 @@ function detailLines(details: BookingEmailDetails): { label: string; value: stri
 
   if (details.reason) {
     lines.push({ label: "Grunn", value: details.reason });
+  }
+
+  if (details.cancellationReason) {
+    lines.push({ label: "Årsak til avbestilling", value: details.cancellationReason });
   }
 
   return lines;
