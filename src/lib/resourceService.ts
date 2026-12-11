@@ -2,14 +2,10 @@ import "server-only";
 import { asc, eq } from "drizzle-orm";
 import { resource, resourceTopic } from "@/db/schema";
 import { db } from "@/lib/db";
-import type { ResourceRecord } from "@/lib/resources";
-
-export type ResourceTopicSummary = {
-  id: number;
-  slug: string;
-  name: string;
-  description: string | null;
-};
+import type {
+  ResourceRecord,
+  ResourceTopicSummary,
+} from "@/lib/resources";
 
 export async function getResourceTopics(): Promise<ResourceTopicSummary[]> {
   return db

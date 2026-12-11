@@ -1293,9 +1293,11 @@ a:hover {
   border-radius: var(--brand-radius-pill);
   background: var(--brand-surface);
   color: var(--brand-dark);
+  font-family: inherit;
   font-size: var(--ds-font-size-2);
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .topic-chip:hover {
@@ -1303,10 +1305,15 @@ a:hover {
   color: var(--brand-dark);
 }
 
-.topic-chip[aria-current="true"] {
+.topic-chip[aria-pressed="true"] {
   border-color: var(--brand-dark);
   background: var(--brand-dark);
   color: var(--brand-dark-contrast);
+}
+
+.topic-chip:focus-visible {
+  outline: 3px solid var(--ds-color-focus-outer);
+  outline-offset: 2px;
 }
 
 .resource-grid {
@@ -1966,11 +1973,6 @@ a:hover {
   justify-content: space-between;
   gap: 1rem;
   margin-block: 1.5rem 1rem;
-}
-
-.filter-reset {
-  color: var(--brand-dark);
-  font-weight: 600;
 }
 
 /* Duration radio group in the booking form. */

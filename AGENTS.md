@@ -162,6 +162,13 @@ API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/resourc
 - Do not rely on color alone to show state.
 - Wireframes for all pages live in the design canvas. Follow their structure unless told otherwise.
 
+## Search, sort and filter
+
+- Search, sort and filter controls never change the page URL. They live in client state in a client component; do not use `router.push`, `router.replace` or `<Link>` for these controls.
+- Small lists are loaded once on the server and filtered with `useMemo` in the browser. Use `useDeferredValue` for free-text search and keep the search field focused.
+- Larger data sets call an API route with `fetch`. Query parameters in the fetch call are fine. Debounce the search input by about 250 ms, cancel stale requests with `AbortController`, and keep the previous results visible while loading.
+- Topic and segment filters are buttons with `aria-pressed`, and the result count is announced in an `aria-live="polite"` region.
+
 ## Commands
 
 Adjust if the repository's scripts differ.

@@ -1,12 +1,10 @@
-import { Button, Heading, Paragraph, Textfield } from "@digdir/designsystemet-react";
-import { ArrowUpRight, Search } from "iconoir-react";
+import { Heading, Paragraph } from "@digdir/designsystemet-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { z } from "zod";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { ResourceBrowser } from "@/components/ResourceBrowser";
 import { getActiveResources, getResourceTopics } from "@/lib/resourceService";
-import { filterResources } from "@/lib/resources";
 
 export const instant = false;
 
@@ -15,11 +13,6 @@ export const metadata: Metadata = {
   description:
     "Lenker til pålitelige kilder om studievalg, karriere, praksis, økonomi og trivsel for elever i videregående skole.",
 };
-
-const searchSchema = z.object({
-  q: z.string().trim().max(120).optional(),
-  tema: z.string().trim().max(80).optional(),
-});
 
 const steps = [
   {
@@ -42,48 +35,14 @@ const steps = [
   },
 ];
 
-function firstValue(value: string | string[] | undefined): string | undefined {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function topicHref(topic: string, q: string): string {
-  const params = new URLSearchParams();
-
-  if (q) {
-    params.set("q", q);
-  }
-
-  if (topic) {
-    params.set("tema", topic);
-  }
-
-  const query = params.toString();
-
-  return query ? `/ressurser?${query}` : "/ressurser";
-}
-
-type ResourcesPageProps = {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
-};
-
-export default async function ResourcesPage({
-  searchParams,
-}: ResourcesPageProps) {
+export default async function ResourcesPage() {
   await connection();
-  const raw = await searchParams;
-  const parsed = searchSchema.safeParse({
-    q: firstValue(raw.q),
-    tema: firstValue(raw.tema),
-  });
-  const q = parsed.success ? (parsed.data.q ?? "") : "";
-  const tema = parsed.success ? (parsed.data.tema ?? "") : "";
-
+  // All active resources and topics are loaded once. Search and filtering
+  // happen in the browser, so the URL never changes for these controls.
   const [topics, resources] = await Promise.all([
     getResourceTopics(),
     getActiveResources(),
   ]);
-  const matches = filterResources(resources, { q, topic: tema });
-  const hasFilter = Boolean(q || tema);
 
   return (
     <>
@@ -132,88 +91,7 @@ export default async function ResourcesPage({
 
       <section className="page-section" id="ressurser">
         <div className="container">
-          <form className="resource-search" action="/ressurser" method="get">
-            <div className="resource-search__row">
-              <div className="resource-search__field">
-                <Textfield
-                  label="Søk i ressursene"
-                  name="q"
-                  type="search"
-                  defaultValue={q}
-                  placeholder="For eksempel lærling, stipend eller CV"
-                />
-              </div>
-              <Button type="submit">
-                <Search width={18} height={18} aria-hidden="true" />
-                Søk
-              </Button>
-            </div>
-
-            <ul className="topic-chips" aria-label="Filtrer på tema">
-              <li>
-                <Link
-                  className="topic-chip"
-                  href={topicHref("", q)}
-                  aria-current={tema ? undefined : "true"}
-                >
-                  Alle
-                </Link>
-              </li>
-              {topics.map((topic) => (
-                <li key={topic.slug}>
-                  <Link
-                    className="topic-chip"
-                    href={topicHref(topic.slug, q)}
-                    aria-current={tema === topic.slug ? "true" : undefined}
-                  >
-                    {topic.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </form>
-
-          <div className="resource-toolbar">
-            <p className="result-count" role="status">
-              {matches.length} {matches.length === 1 ? "ressurs" : "ressurser"}
-            </p>
-            {hasFilter ? (
-              <Link className="filter-reset" href="/ressurser">
-                Nullstill filter
-              </Link>
-            ) : null}
-          </div>
-
-          {matches.length === 0 ? (
-            <div className="notice" role="status">
-              <p className="notice__title">
-                Fant ingen ressurser. Prøv et annet søk.
-              </p>
-            </div>
-          ) : (
-            <div className="resource-grid">
-              {matches.map((resource) => (
-                <article className="resource-card" key={resource.id}>
-                  <span className="resource-card__topic">
-                    {resource.topicName}
-                  </span>
-                  <Heading level={2} data-size="xs">
-                    {resource.title}
-                  </Heading>
-                  <Paragraph>{resource.description}</Paragraph>
-                  <a
-                    className="resource-card__link"
-                    href={resource.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Åpne hos {resource.provider} (åpnes i ny fane)
-                    <ArrowUpRight width={16} height={16} aria-hidden="true" />
-                  </a>
-                </article>
-              ))}
-            </div>
-          )}
+          <ResourceBrowser topics={topics} resources={resources} />
         </div>
       </section>
     </>

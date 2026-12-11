@@ -177,6 +177,10 @@ Returnerer aktive ressurser, valgfritt filtrert.
 
 Søket normaliserer æ, ø og å, slik at `okonomi` og `økonomi` gir samme treff.
 
+Siden `/ressurser` laster alle aktive ressurser og temaer én gang og filtrerer i
+klienten, bruker ikke sideadressen `q` eller `tema` lenger. API-ruten beholdes for
+andre klienter og for fremtidige større lister.
+
 ### `GET /api/health`
 
 Enkel helsesjekk for drift. Returnerer `{ "status": "ok" }` når appen svarer.

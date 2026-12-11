@@ -56,8 +56,10 @@ vanskelig å se.
 
 1. `h1` «Ressurser og nyttige lenker».
 2. Fire stegkort: utforske, sjekke frister, snakke med rådgiver og søke.
-3. Søkefelt og temaknapper.
-4. Antall treff og «Nullstill filter» når et filter er aktivt.
+3. Søkefelt og temaknapper. Filtreringen skjer i nettleseren mens eleven skriver,
+   uten at adressen endres eller feltet mister fokus.
+4. Antall treff i et `aria-live`-område og «Nullstill filter» når et filter er
+   aktivt.
 5. Ressurskort med temamarkering, tittel, beskrivelse og ekstern lenke.
 
 Tomt søk viser «Fant ingen ressurser. Prøv et annet søk.». Alle eksterne lenker

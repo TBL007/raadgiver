@@ -17,6 +17,14 @@ export type ResourceQuery = {
   topic?: string;
 };
 
+/** A topic used by the filter buttons on /ressurser. */
+export type ResourceTopicSummary = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+};
+
 /** Lowercases and folds Norwegian characters so search matches what users type. */
 export function normalizeSearchText(value: string): string {
   return value

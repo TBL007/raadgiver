@@ -98,7 +98,8 @@ scripts/          seed og server-skript
 - Bestillingsflyt: velg rådgiver, kategori og lengde, deretter dato og tid,
   fyll inn navn, e-post og en valgfri grunn, og få en personlig
   bekreftelsesside.
-- `/ressurser` med søk og temafilter, servert i Next.js.
+- `/ressurser` med søk og temafilter som filtrerer i nettleseren, uten at
+  adressen endres.
 - `/time/[token]` med personlig lenke. Endre og avbestill er plassholdere i denne
   fasen.
 - `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
