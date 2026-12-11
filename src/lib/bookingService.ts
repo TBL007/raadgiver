@@ -201,6 +201,7 @@ export async function createBooking(
   const outboxRows: {
     bookingId: string;
     type: "confirmation" | "reminder";
+    recipient: string;
     status: "pending";
     attempts: number;
     sendAfter: Date;
@@ -208,6 +209,7 @@ export async function createBooking(
     {
       bookingId,
       type: "confirmation",
+      recipient: input.studentEmail,
       status: "pending",
       attempts: 0,
       sendAfter: now,
@@ -218,6 +220,7 @@ export async function createBooking(
     outboxRows.push({
       bookingId,
       type: "reminder",
+      recipient: input.studentEmail,
       status: "pending",
       attempts: 0,
       sendAfter: reminderSendAfter,

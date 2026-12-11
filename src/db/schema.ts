@@ -15,6 +15,7 @@ import {
   tinyint,
   uniqueIndex,
   varchar,
+  type AnyMySqlColumn,
 } from "drizzle-orm/mysql-core";
 
 export const userRoleValues = ["advisor", "admin"] as const;
@@ -36,7 +37,12 @@ export const emailTypeValues = [
 ] as const;
 export type EmailType = (typeof emailTypeValues)[number];
 
-export const emailStatusValues = ["pending", "sent", "failed"] as const;
+export const emailStatusValues = [
+  "pending",
+  "sent",
+  "failed",
+  "skipped",
+] as const;
 export type EmailStatus = (typeof emailStatusValues)[number];
 
 export const resourceTypeValues = ["guide", "service", "video", "tool"] as const;
@@ -270,8 +276,20 @@ export const booking = mysqlTable(
     locationName: varchar("locationName", { length: 120 }).notNull(),
     locationAddress: varchar("locationAddress", { length: 255 }).notNull(),
     manageTokenHash: char("manageTokenHash", { length: 64 }).notNull().unique(),
+    /** Set on a new booking that replaces an older one, for traceability. */
+    replacesBookingId: varchar("replacesBookingId", { length: 36 }).references(
+      (): AnyMySqlColumn => booking.id,
+      { onDelete: "set null" },
+    ),
+    /**
+     * Calendar sequence. Starts at 0 and increases on every change that
+     * affects the calendar entry (cancel, change, location change).
+     */
+    sequence: int("sequence").notNull().default(0),
     reminderSentAt: datetime("reminderSentAt"),
     cancelledAt: datetime("cancelledAt"),
+    /** Optional reason from the student, max 500 characters (validated). */
+    cancelReason: text("cancelReason"),
     createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
     updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
@@ -280,6 +298,7 @@ export const booking = mysqlTable(
     index("booking_studentEmail_index").on(table.studentEmail),
     index("booking_locationId_index").on(table.locationId),
     index("booking_categoryId_index").on(table.categoryId),
+    index("booking_replacesBookingId_index").on(table.replacesBookingId),
   ],
 );
 
@@ -321,18 +340,29 @@ export const emailOutbox = mysqlTable(
       .notNull()
       .references(() => booking.id, { onDelete: "cascade" }),
     type: mysqlEnum("type", emailTypeValues).notNull(),
+    /** Student or advisor address. Each recipient gets its own row. */
+    recipient: varchar("recipient", { length: 320 }).notNull(),
     status: mysqlEnum("status", emailStatusValues).notNull().default("pending"),
     attempts: int("attempts").notNull().default(0),
     sendAfter: datetime("sendAfter").notNull(),
     sentAt: datetime("sentAt"),
     lastError: text("lastError"),
+    /**
+     * Rendered bodies. The personal booking link contains the plain token,
+     * which exists only when the row is created. The bodies are set to NULL
+     * as soon as the email is sent (phase 4), so the token does not stay in
+     * the database longer than necessary.
+     */
+    bodyHtml: text("bodyHtml"),
+    bodyText: text("bodyText"),
     createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
     updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
   (table) => [
-    uniqueIndex("emailOutbox_booking_type_sendAfter_unique").on(
+    uniqueIndex("emailOutbox_booking_type_recipient_sendAfter_unique").on(
       table.bookingId,
       table.type,
+      table.recipient,
       table.sendAfter,
     ),
     index("emailOutbox_status_sendAfter_index").on(

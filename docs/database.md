@@ -163,8 +163,11 @@ erDiagram
         varchar locationName "snapshot"
         varchar locationAddress "snapshot"
         char manageTokenHash UK "SHA-256, never the token"
+        varchar replacesBookingId FK "set null"
+        int sequence "calendar sequence"
         datetime reminderSentAt
         datetime cancelledAt
+        text cancelReason
         datetime createdAt
         datetime updatedAt
     }
@@ -179,11 +182,14 @@ erDiagram
         int id PK
         varchar bookingId FK "cascade"
         enum type "confirmation | reminder | locationChanged | cancelled | changed"
-        enum status "pending | sent | failed"
+        varchar recipient "student or advisor"
+        enum status "pending | sent | failed | skipped"
         int attempts
         datetime sendAfter
         datetime sentAt
         text lastError
+        text bodyHtml "rendered, cleared when sent"
+        text bodyText "rendered, cleared when sent"
         datetime createdAt
         datetime updatedAt
     }
@@ -295,17 +301,42 @@ transaction; a duplicate-key error means the time was taken.
 `manageTokenHash` stores only the SHA-256 hash of the personal management
 token. The plain token is returned once, when the booking is created.
 
+`sequence` starts at 0 and is used as `SEQUENCE` in calendar files. It increases
+on every change that affects the calendar entry: cancellation, a change to a new
+time, and a location change.
+
+`replacesBookingId` points from a new booking to the booking it replaced. It is
+`NULL` for a normal booking. The link keeps the history readable and is what
+makes the old booking show as «endret til en ny tid» instead of just cancelled.
+
+`cancelReason` is the optional reason the student gave when cancelling, or the
+fixed text «Endret til ny tid» when the booking was replaced. It is capped at
+500 characters by validation.
+
 ### Email outbox
 
 Email is never sent inside the request that creates a booking. `emailOutbox`
 is filled in the same transaction and delivered later by the cron endpoint.
-The unique key `(bookingId, type, sendAfter)` prevents duplicate messages.
+The unique key `(bookingId, type, recipient, sendAfter)` prevents duplicate
+messages. Student and advisor each get their own row with their own address in
+`recipient`.
 
 `bookingId` is required because the outbox only handles booking emails:
 `confirmation`, `reminder`, `locationChanged`, `cancelled` and `changed`.
 Login codes are not queued. They are sent directly by the Better Auth
 `emailOTP` callback, and the queue would otherwise store the code in plain text.
 Better Auth stores only a hash of the code in `verification`.
+
+`status` is `pending`, `sent`, `failed` or `skipped`. `skipped` is used when an
+unsent email is no longer relevant, for example a reminder for a booking the
+student cancels or changes.
+
+`bodyHtml` and `bodyText` contain the fully rendered email, because the personal
+link needs the plain management token and the token exists only when the booking
+is created or changed. This is a deliberate tradeoff: the token never appears
+anywhere else in the database, but it does live inside pending email bodies.
+Phase 4 sends the email and must set both body columns to `NULL` as soon as the
+message is sent, so the token is not kept longer than necessary.
 
 ### Resources
 
