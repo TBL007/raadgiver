@@ -311,6 +311,12 @@ export const emailOutbox = mysqlTable(
   "emailOutbox",
   {
     id: int("id").autoincrement().primaryKey(),
+    /**
+     * Booking emails only (confirmation, reminder, locationChanged, cancelled,
+     * changed). Login codes are sent directly by the auth callback and are
+     * never written here, because the queue stores message content in plain
+     * text and would leak the code.
+     */
     bookingId: varchar("bookingId", { length: 36 })
       .notNull()
       .references(() => booking.id, { onDelete: "cascade" }),

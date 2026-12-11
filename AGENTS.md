@@ -149,6 +149,8 @@ API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/resourc
 ## Email
 
 - Never send email inside the request that creates a booking. Insert a row in `emailOutbox` and let `/api/cron/send-outbox` deliver it with retries.
+- `emailOutbox` is only for booking email. Login codes are sent directly by the `emailOTP` callback through the shared pooled transporter and are never queued, because the outbox stores message content in plain text.
+- Do not await the OTP send inside `sendVerificationOTP`. Attach `.catch` that logs the error without the code, so existing and unknown addresses take the same time.
 - Email types: `confirmation`, `reminder`, `locationChanged`, `cancelled`, `changed`.
 - Reminders go out 24 hours before the booking. `reminderSentAt` prevents duplicates.
 - Send HTML and plain text. Attach an `.ics` file to confirmations, with a stable `UID` per booking and an increasing `SEQUENCE` on changes.

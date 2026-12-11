@@ -295,6 +295,12 @@ Email is never sent inside the request that creates a booking. `emailOutbox`
 is filled in the same transaction and delivered later by the cron endpoint.
 The unique key `(bookingId, type, sendAfter)` prevents duplicate messages.
 
+`bookingId` is required because the outbox only handles booking emails:
+`confirmation`, `reminder`, `locationChanged`, `cancelled` and `changed`.
+Login codes are not queued. They are sent directly by the Better Auth
+`emailOTP` callback, and the queue would otherwise store the code in plain text.
+Better Auth stores only a hash of the code in `verification`.
+
 ### Resources
 
 `resourceTopic` groups curated links on `/ressurser`. `resource` stores a link

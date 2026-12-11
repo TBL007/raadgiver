@@ -116,9 +116,12 @@ scripts/          seed og server-skript
   Duplikatnøkkel er databasens garanti mot dobbeltbooking.
 - Bestillingslenker bruker et tilfeldig token på 32 byte. Bare SHA-256-hashen
   lagres i `booking.manageTokenHash`.
-- E-post sendes ikke i samme forespørsel som bestillingen. Den legges i
-  `emailOutbox` og leveres av en cron-jobb. E-postutsending er ikke koblet på i
-  denne fasen.
+- Bestillings-e-post sendes ikke i samme forespørsel som bestillingen. Den legges
+  i `emailOutbox` og leveres av en cron-jobb. Malene og selve cron-ruten kommer i
+  en senere fase.
+- Påloggingskoder sendes direkte fra `emailOTP`-callbacken med en delt pooled
+  Nodemailer-transport, uten å vente på sendingen. De går aldri via
+  `emailOutbox`, som lagrer innhold i klartekst.
 - Ledige tider lagres aldri som rader. De beregnes fra regler og unntak, minus
   opptatte `bookingSlot`-rader.
 

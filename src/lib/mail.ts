@@ -32,11 +32,19 @@ function getTransporter(): Mail | null {
   }
 
   if (!transporter) {
+    // One pooled transporter for the whole process. The timeouts make SMTP
+    // problems fail fast instead of hanging the caller.
     transporter = createTransport({
       host: "smtp.gmail.com",
       port: 465,
       secure: true,
       auth: { user, pass: password },
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 50,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
   }
 

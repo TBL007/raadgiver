@@ -192,6 +192,16 @@ Enkel helsesjekk for drift. Returnerer `{ "status": "ok" }` når appen svarer.
 Better Auth sine egne ruter. E-post og engangskode går gjennom `emailOTP`-pluginen.
 Koden logges i terminalen når `NODE_ENV !== "production"`.
 
+Koden sendes direkte med Nodemailer fra `sendVerificationOTP` og legges aldri i
+`emailOutbox`, fordi køen lagrer innholdet i klartekst. Better Auth lagrer bare en
+hash av koden i `verification`, og `sendVerificationOTP` venter ikke på
+e-postsendingen, slik at svaret tar like lang tid for kjente og ukjente adresser.
+Ukjente adresser får samme svar som kjente, fordi `disableSignUp` er slått på.
+
+Forespørsler om ny kode er begrenset til tre per minutt per IP
+(`rateLimit.customRules`) og tre per minutt per e-postadresse (i minnet i
+prosessen).
+
 ## Planlagte ruter
 
 Følgende grupper er dokumentert i prosjektplanen, men ikke bygget i denne fasen:
