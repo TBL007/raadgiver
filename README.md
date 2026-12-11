@@ -62,7 +62,37 @@ e-post sendes bare når Gmail-innstillingene er satt.
 Skriptet lager også kategorier, to steder, ukentlig tilgjengelighet, ett unntak,
 sju ressurstemaer og fjorten ressurser. Det kan kjøres flere ganger: det
 oppdaterer seed-dataene og bygger opp igjen regler og kategorikoblinger, uten å
-røre eksisterende bestillinger.
+røre eksisterende bestillinger. Skriptet nekter å kjøre når `NODE_ENV` er
+`production`.
+
+### Første administrator
+
+Testkontoene over finnes bare i utvikling. I produksjon oppretter du den første
+administratoren med skriptet:
+
+```bash
+npm run admin:create -- fornavn.etternavn@example.com "Fornavn Etternavn"
+```
+
+Du kan også bruke miljøvariabler:
+
+```bash
+ADMIN_EMAIL=fornavn.etternavn@example.com ADMIN_NAME="Fornavn Etternavn" npm run admin:create
+```
+
+Skriptet lager en bruker med rollen `admin` og verifisert e-post, uten passord
+eller `account`-rad. Hvis adressen allerede finnes, blir den eksisterende brukeren
+gjort til admin i stedet, så skriptet kan kjøres om igjen uten duplikater.
+Administratoren logger inn på `/logg-inn` med e-post og engangskode. Koden sendes
+til adressen når Gmail-innstillingene er satt; i utvikling skrives den også ut i
+terminalen.
+
+På serveren kjøres skriptet fra prosjektmappen, med samme miljø som appen:
+
+```bash
+cd /var/www/raadgiver
+NODE_ENV=production npm run admin:create -- fornavn.etternavn@example.com "Fornavn Etternavn"
+```
 
 ## Skript
 
@@ -76,6 +106,7 @@ npm test             # node:test via tsx
 npm run db:generate  # lag en migrering fra skjemaet
 npm run db:migrate   # kjør migreringer
 npm run db:seed      # legg inn utviklingsdata
+npm run admin:create # opprett eller oppgrader en administrator
 ```
 
 ## Struktur

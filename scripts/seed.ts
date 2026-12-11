@@ -12,6 +12,16 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
+const isProduction = process.env.NODE_ENV === "production";
+
+// Seed data contains known test accounts and must never run against a
+// production database. Create real admins with `npm run admin:create`.
+if (isProduction) {
+  throw new Error(
+    "Refusing to seed: NODE_ENV is production. Seed data is for development only.",
+  );
+}
+
 const databaseUrl = process.env.DATABASE_URL;
 
 if (!databaseUrl) {
@@ -23,7 +33,7 @@ const pool = mysql.createPool({
   charset: "utf8mb4",
   timezone: "Z",
   connectionLimit: 5,
-  allowPublicKeyRetrieval: process.env.NODE_ENV !== "production",
+  allowPublicKeyRetrieval: !isProduction,
 });
 
 const db = drizzle(pool, { schema, mode: "default" });

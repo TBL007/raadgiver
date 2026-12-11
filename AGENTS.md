@@ -112,7 +112,7 @@ src/
   db/             schema.ts and migrations
   types/          shared types
   styles/         theme based on Designsystemet
-scripts/          server scripts (database backup)
+scripts/          seed, first admin and server scripts (database backup)
 ```
 
 Keep business logic in `lib/`. Route handlers and server actions stay thin: validate, authorize, call a service, return.

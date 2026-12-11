@@ -240,6 +240,12 @@ erDiagram
 schema. The only addition is `user.role` (`advisor` or `admin`). There is no
 public sign-up; accounts are created by the seed script or an admin.
 
+Real admins are created with `npm run admin:create`. The script inserts a user
+with `role = 'admin'` and `emailVerified = true`, or promotes the existing user
+with the same email. It writes no `account` row and no password: login is the
+email one-time code. Seed data is for development only and the script refuses to
+run when `NODE_ENV` is `production`.
+
 ### Advisors and categories
 
 `advisor` is a profile for a `user` with the advisor role. Advisors are never
