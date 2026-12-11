@@ -1,3 +1,4 @@
+ALTER TABLE `emailOutbox` ADD INDEX `emailOutbox_bookingId_index` (`bookingId`);--> statement-breakpoint
 ALTER TABLE `emailOutbox` DROP INDEX `emailOutbox_booking_type_sendAfter_unique`;--> statement-breakpoint
 ALTER TABLE `emailOutbox` MODIFY COLUMN `status` enum('pending','sent','failed','skipped') NOT NULL DEFAULT 'pending';--> statement-breakpoint
 ALTER TABLE `booking` ADD `replacesBookingId` varchar(36);--> statement-breakpoint

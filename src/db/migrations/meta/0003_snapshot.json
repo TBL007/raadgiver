@@ -1207,6 +1207,13 @@
         }
       },
       "indexes": {
+        "emailOutbox_bookingId_index": {
+          "name": "emailOutbox_bookingId_index",
+          "columns": [
+            "bookingId"
+          ],
+          "isUnique": false
+        },
         "emailOutbox_booking_type_recipient_sendAfter_unique": {
           "name": "emailOutbox_booking_type_recipient_sendAfter_unique",
           "columns": [

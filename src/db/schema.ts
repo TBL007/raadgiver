@@ -359,6 +359,7 @@ export const emailOutbox = mysqlTable(
     updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
   (table) => [
+    index("emailOutbox_bookingId_index").on(table.bookingId),
     uniqueIndex("emailOutbox_booking_type_recipient_sendAfter_unique").on(
       table.bookingId,
       table.type,

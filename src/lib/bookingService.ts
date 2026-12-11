@@ -22,7 +22,9 @@ import {
   getOfferedSlot,
 } from "@/lib/availabilityService";
 import { getAdvisorCategory } from "@/lib/advisorService";
+import { buildManageUrl } from "@/lib/appUrl";
 import { db } from "@/lib/db";
+import { renderBookingEmail } from "@/lib/emailTemplates";
 import { generateManageToken, hashManageToken } from "@/lib/token";
 import { toOsloDateString } from "@/lib/time";
 
@@ -110,14 +112,21 @@ export async function createBooking(
   }
 
   const advisorRows = await db
-    .select({ id: advisor.id, active: advisor.active })
+    .select({
+      id: advisor.id,
+      active: advisor.active,
+      name: user.name,
+    })
     .from(advisor)
+    .innerJoin(user, eq(advisor.userId, user.id))
     .where(eq(advisor.id, input.advisorId))
     .limit(1);
 
   if (!advisorRows[0]?.active) {
     throw new BookingError("advisorUnavailable", "The advisor is not active.");
   }
+
+  const advisorName = advisorRows[0].name;
 
   const chosenCategory = await getAdvisorCategory(
     input.advisorId,
@@ -186,6 +195,7 @@ export async function createBooking(
   const bookingId = randomUUID();
   const manageToken = generateManageToken();
   const manageTokenHash = hashManageToken(manageToken);
+  const manageUrl = buildManageUrl(manageToken);
   const end = new Date(start.getTime() + input.durationMinutes * 60 * 1000);
 
   const slots = Array.from(
@@ -197,6 +207,29 @@ export async function createBooking(
     }),
   );
 
+  const emailDetails = {
+    studentName: input.studentName,
+    advisorName,
+    categoryName: chosenCategory.name,
+    startAt: start,
+    endAt: end,
+    durationMinutes: input.durationMinutes,
+    locationName: place.name,
+    locationAddress: place.address,
+    reason: input.reason?.trim() ? input.reason.trim() : null,
+    manageUrl,
+  };
+  const confirmation = renderBookingEmail({
+    ...emailDetails,
+    type: "confirmation",
+    recipientRole: "student",
+  });
+  const reminder = renderBookingEmail({
+    ...emailDetails,
+    type: "reminder",
+    recipientRole: "student",
+  });
+
   const reminderSendAfter = new Date(start.getTime() - 24 * 60 * 60 * 1000);
   const outboxRows: {
     bookingId: string;
@@ -205,6 +238,8 @@ export async function createBooking(
     status: "pending";
     attempts: number;
     sendAfter: Date;
+    bodyHtml: string;
+    bodyText: string;
   }[] = [
     {
       bookingId,
@@ -213,6 +248,8 @@ export async function createBooking(
       status: "pending",
       attempts: 0,
       sendAfter: now,
+      bodyHtml: confirmation.html,
+      bodyText: confirmation.text,
     },
   ];
 
@@ -224,6 +261,8 @@ export async function createBooking(
       status: "pending",
       attempts: 0,
       sendAfter: reminderSendAfter,
+      bodyHtml: reminder.html,
+      bodyText: reminder.text,
     });
   }
 
