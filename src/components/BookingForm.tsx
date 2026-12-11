@@ -292,10 +292,23 @@ export function BookingForm({
     }
 
     // Availability does not depend on the category, so a cached advisor and
-    // duration is reused when only the category changes.
-    if (!availabilityRef.current.has(availabilityKey(advisorId, duration))) {
-      void loadAvailability(advisorId, nextId, duration, "reset");
+    // duration is reused when only the category changes. The current date and
+    // time are kept; they are only preselected when nothing is chosen yet.
+    const cached = availabilityRef.current.get(
+      availabilityKey(advisorId, duration),
+    );
+
+    if (cached) {
+      setLoadError(null);
+
+      if (!selectedDate) {
+        showFirstAvailable(cached.days);
+      }
+
+      return;
     }
+
+    void loadAvailability(advisorId, nextId, duration, "reset");
   }
 
   function chooseDuration(minutes: number) {
