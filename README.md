@@ -11,6 +11,21 @@ til skolen.
 Elever kan bestille en ledig tid uten å logge inn, og får en personlig lenke til
 timen. Rådgivere og administratorer logger inn med e-post og engangskode.
 
+## Teknologistabel
+
+| Del | Teknologi |
+| --- | --- |
+| Rammeverk | Next.js 16 (App Router), React, TypeScript |
+| Styling | Designsystemet (`@digdir/designsystemet-react` og `-css`) med Innlandet-tema, egen CSS |
+| Database | MariaDB med Drizzle ORM og SQL-migreringer |
+| Innlogging | Better Auth med `emailOTP`-pluginen |
+| Validering | Zod |
+| E-post | Nodemailer mot Gmail SMTP, med egen utkø |
+| Kalender | `ics` |
+| Ikoner | `iconoir-react` |
+| Tester | `node:test`, Playwright og `@axe-core/playwright` |
+| Drift | Ubuntu, nginx med HTTPS, systemd og cron |
+
 ## Krav
 
 - Node.js 22 eller nyere
@@ -137,7 +152,28 @@ npm run db:generate  # lag en migrering fra skjemaet
 npm run db:migrate   # kjør migreringer
 npm run db:seed      # legg inn utviklingsdata
 npm run admin:create # opprett eller oppgrader en administrator
+npm run docs:check-schema # sjekk at docs/database.md dekker skjemaet
 ```
+
+## Testing
+
+```bash
+npm test             # enhetstester
+npm run test:db      # databasetester (TEST_DATABASE_URL)
+npm run test:e2e     # Playwright og axe (krever seedet database)
+```
+
+Enhetstestene dekker tilgjengelighetsberegning med sommertid, validering,
+tokenhashing, e-postmaler og klientfiltrering. Databasetestene dekker
+bestilling, endring, avbestilling, e-postkøen og stedssynk. E2E-testene åpner de
+offentlige sidene og feiler på alvorlige axe-brudd. Detaljer og siste resultater
+står i [Testing](docs/testing.md).
+
+## Distribusjon
+
+Appen kjører på en Ubuntu-server med nginx, systemd og MariaDB, og oppdateres
+med `scripts/deploy.sh`. Se [Deployment](docs/deployment.md) og
+[Drift](docs/operations.md).
 
 ## Prøv avbestilling og endring lokalt
 
@@ -170,9 +206,30 @@ src/
   lib/            forretningslogikk: auth, db, tid, token, tilgjengelighet,
                   booking, ressurser
   styles/         tema basert på Designsystemet
-docs/             database-, API- og designs dokumentasjon
-scripts/          seed og server-skript
+docs/             database-, API-, design-, test- og driftsdokumentasjon
+scripts/          seed, admin, deploy og server-skript
+e2e/              Playwright-tester
 ```
+
+## Arkitektur
+
+- **App Router med serverkomponenter.** Sider henter data på serveren gjennom
+  tjenestelaget i `src/lib/`, og klientkomponentene brukes bare der det trengs
+  interaktivitet (skjemaer, filtre, dialoger).
+- **Tynne ruter.** Route-handlers i `src/app/api/` validerer med Zod, sjekker
+  rolle og kaller en tjeneste. Forretningsregler ligger i `src/lib/`, ikke i
+  rutene.
+- **Autorisasjon på serveren.** `requireRole` for sider og
+  `requireAdvisorRequest`/`requireAdminRequest` for API. Rådgiver- og
+  adminraden utledes alltid fra sesjonen.
+- **Databasen er sannheten.** Opptatte 15-minuttersslots har sammensatt
+  primærnøkkel, så dobbeltbooking avvises av databasen. Ledige tider beregnes,
+  de lagres ikke.
+- **E-post går gjennom en utkø.** En bestilling committer bookingen og
+  e-postradene i samme transaksjon. En bakgrunnsjobb og cron sender dem med
+  retry, slik at ingen e-post sendes midt i en åpen transaksjon.
+- **Partial prerendering.** Sider som trenger sanntidsdata kaller `connection()`
+  eller leser cookies, og får en statisk skall med dynamisk innhold.
 
 ## Hva som er bygget
 
@@ -265,9 +322,41 @@ scripts/          seed og server-skript
 - Ledige tider lagres aldri som rader. De beregnes fra regler og unntak, minus
   opptatte `bookingSlot`-rader.
 
+## Konvensjoner
+
+- Kode, kommentarer, commit-meldinger og API-feilkoder er engelske.
+- Alt brukeren ser er norsk bokmål, med `nb-NO` og `Europe/Oslo` for dato og tid.
+- `camelCase` for variabler, funksjoner, `lib/`-filer og databasekolonner,
+  `PascalCase` for typer og komponenter.
+- URL-er og rutemapper er norske på offentlige sider (`/radgiver`,
+  `/time/[token]`) og engelske under `/api/`.
+- Ingen `any`. Typer hentes fra Drizzle-skjemaet og Zod.
+- All input valideres med Zod, også rute- og søkeparametre.
+- Søk, sortering og filtre skjer i klienttilstand, uten å endre adressen.
+
+## Skjermbilder
+
+<!-- Legg inn bilder her når de er laget, for eksempel:
+![Forsiden](docs/images/forside.png)
+-->
+
+Skjermbilder av forsiden, bestillingsskjemaet, `/time/[token]`, rådgiverområdet
+og adminområdet kommer her.
+
+## Lisens
+
+Koden er skrevet som en skoleoppgave. Skolens logo og grafiske profil i
+`public/brand/` og temaet tilhører Hamar katedralskole og Innlandet
+fylkeskommune, og er bare brukt for å vise hvordan en slik tjeneste kunne sett
+ut i dette oppdraget. De kan ikke gjenbrukes uten tillatelse fra rettighetshaver.
+
 ## Dokumentasjon
 
 - [Database](docs/database.md)
 - [API](docs/api.md)
 - [Drift](docs/operations.md)
+- [Deployment](docs/deployment.md)
 - [Design](docs/design.md)
+- [Testing](docs/testing.md)
+- [Tilgjengelighet](docs/accessibility.md)
+- [Rapportunderlag](docs/rapport-underlag.md)
