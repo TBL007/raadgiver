@@ -1,5 +1,7 @@
-import { Heading, Paragraph } from "@digdir/designsystemet-react";
 import type { Metadata } from "next";
+import { AdvisorCategories } from "@/components/AdvisorCategories";
+import { listAdvisorCategoryOptions } from "@/lib/advisorCategoryService";
+import { requireAdvisor } from "@/lib/session";
 
 export const instant = false;
 
@@ -7,16 +9,9 @@ export const metadata: Metadata = {
   title: "Kategorier",
 };
 
-export default function AdvisorCategoriesPage() {
-  return (
-    <>
-      <Heading level={1} data-size="xl">
-        Kategorier
-      </Heading>
-      <Paragraph>
-        Her vil du kunne velge hvilke kategorier du tar imot timer for. Siden er
-        under utvikling.
-      </Paragraph>
-    </>
-  );
+export default async function AdvisorCategoriesPage() {
+  const session = await requireAdvisor();
+  const categories = await listAdvisorCategoryOptions(session.advisor.id);
+
+  return <AdvisorCategories initialCategories={categories} />;
 }

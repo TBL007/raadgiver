@@ -1,4 +1,5 @@
 import { AvailabilityError, AvailabilityImpactError } from "@/lib/advisorAvailabilityService";
+import { AdvisorCategoryError } from "@/lib/advisorCategoryService";
 
 export const advisorResponseHeaders = {
   "Cache-Control": "no-store",
@@ -45,6 +46,30 @@ export function availabilityErrorResponse(error: unknown): Response {
   }
 
   console.error("Availability change failed", error);
+
+  return Response.json(
+    { error: "internalError" },
+    { status: 500, headers: advisorResponseHeaders },
+  );
+}
+
+/** Maps category service errors to API responses. */
+export function categoryErrorResponse(error: unknown): Response {
+  if (error instanceof AdvisorCategoryError) {
+    const status =
+      error.code === "notFound"
+        ? 404
+        : error.code === "duplicate"
+          ? 409
+          : 400;
+
+    return Response.json(
+      { error: error.code },
+      { status, headers: advisorResponseHeaders },
+    );
+  }
+
+  console.error("Category change failed", error);
 
   return Response.json(
     { error: "internalError" },
