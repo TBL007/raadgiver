@@ -22,7 +22,18 @@ const nextConfig: NextConfig = {
       { key: "X-Robots-Tag", value: "noindex, nofollow" },
     ];
 
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "X-Frame-Options", value: "DENY" },
+      {
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=(), payment=()",
+      },
+    ];
+
     return [
+      { source: "/:path*", headers: securityHeaders },
       { source: "/logg-inn", headers: privateHeaders },
       { source: "/time/:path*", headers: privateHeaders },
       { source: "/radgiver/:path*", headers: privateHeaders },
