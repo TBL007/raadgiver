@@ -13,7 +13,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
-    "admin:create": "tsx scripts/createAdmin.ts"
+    "admin:create": "tsx scripts/createAdmin.ts",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@digdir/designsystemet-css": "^1.25.0",
@@ -31,6 +32,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",

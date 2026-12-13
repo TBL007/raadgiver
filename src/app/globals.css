@@ -291,14 +291,14 @@ a:hover {
   justify-content: center;
   padding: 0.7rem 1.25rem;
   border-radius: var(--brand-radius-pill);
-  background: var(--brand-green);
+  background: var(--brand-dark);
   color: var(--brand-green-contrast);
   font-weight: 700;
   text-decoration: none;
 }
 
 .site-nav__cta:hover {
-  background: var(--brand-green-hover);
+  background: var(--brand-dark-active);
   color: var(--brand-green-contrast);
 }
 
@@ -1722,6 +1722,13 @@ a:hover {
 
 .text-link:hover {
   color: var(--brand-dark-active);
+}
+
+/* Links inside running text keep an underline so color is not the only cue. */
+.ds-paragraph a,
+main p a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
 }
 
 .muted {
