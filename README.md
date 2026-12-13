@@ -1,5 +1,9 @@
 # Rådgivertime
 
+[![CI](https://github.com/OWNER/raadgiver/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/raadgiver/actions/workflows/ci.yml)
+
+<!-- Bytt OWNER med GitHub-brukeren eller organisasjonen når repoet er publisert. -->
+
 Timebestilling for utdannings- og yrkesrådgivere ved Hamar katedralskole.
 Nettsiden er en prototype laget som skoleoppgave, ikke den offisielle nettsiden
 til skolen.

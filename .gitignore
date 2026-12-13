@@ -44,3 +44,9 @@ next-env.d.ts
 # Playwright
 test-results/
 playwright-report/
+
+# local database backups and dumps (migrations under src/db stay tracked)
+/backups/
+/dumps/
+*.sql.gz
+*.dump
