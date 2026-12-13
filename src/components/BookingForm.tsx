@@ -44,6 +44,8 @@ type BookingFormProps = {
   advisors: PublicAdvisor[];
   /** Set when an advisor card links to the form with ?radgiver=<id>. */
   initialAdvisorId?: number | null;
+  /** Token for the booking being changed, from ?erstatter=<token>. */
+  initialChangeToken?: string | null;
 };
 
 type FieldErrors = Record<string, string>;
@@ -89,6 +91,7 @@ function slotCountLabel(count: number): string {
 export function BookingForm({
   advisors,
   initialAdvisorId = null,
+  initialChangeToken = null,
 }: BookingFormProps) {
   const router = useRouter();
   const initialAdvisor =
@@ -117,6 +120,14 @@ export function BookingForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** Set while the student changes an existing booking. */
+  const [changeToken, setChangeToken] = useState<string | null>(
+    initialChangeToken,
+  );
+  const [changeLoading, setChangeLoading] = useState(
+    initialChangeToken !== null,
+  );
+  const [changeError, setChangeError] = useState<string | null>(null);
 
   const requestId = useRef(0);
   const controllerRef = useRef<AbortController | null>(null);
@@ -272,6 +283,128 @@ export function BookingForm({
     }
   }
 
+  // Change mode: fetch the old booking once and fill the form. A token that
+  // cannot be changed anymore quietly falls back to a normal booking.
+  useEffect(() => {
+    if (!initialChangeToken) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+
+    async function loadChangeTarget() {
+      try {
+        const response = await fetch(
+          `/api/bookings/${encodeURIComponent(initialChangeToken ?? "")}/prefill`,
+          { signal: controller.signal, cache: "no-store" },
+        );
+
+        if (!active) {
+          return;
+        }
+
+        if (!response.ok) {
+          setChangeToken(null);
+          setChangeLoading(false);
+          setChangeError(
+            response.status === 404
+              ? "Vi fant ikke timen. Lenken kan være utløpt, så du kan bestille en ny time nedenfor."
+              : "Timen kan ikke endres lenger. Du kan bestille en ny time nedenfor.",
+          );
+          return;
+        }
+
+        const data = (await response.json()) as {
+          advisorId: number;
+          categoryId: number | null;
+          durationMinutes: number;
+          studentName: string;
+          studentEmail: string;
+          reason: string | null;
+        };
+
+        if (!active) {
+          return;
+        }
+
+        const nextAdvisor = advisors.find(
+          (item) => item.id === data.advisorId,
+        );
+        const categoryIsOffered =
+          nextAdvisor !== undefined &&
+          data.categoryId !== null &&
+          nextAdvisor.categories.some(
+            (category) => category.id === data.categoryId,
+          );
+
+        if (!nextAdvisor) {
+          setChangeToken(null);
+          setChangeLoading(false);
+          setChangeError(
+            "Rådgiveren for timen er ikke tilgjengelig. Du kan bestille en ny time nedenfor.",
+          );
+          return;
+        }
+
+        resetSlotSelection();
+        setAdvisorId(nextAdvisor.id);
+        setCategoryId(categoryIsOffered ? data.categoryId : null);
+        setDuration(
+          (BOOKING_DURATIONS as readonly number[]).includes(
+            data.durationMinutes,
+          )
+            ? data.durationMinutes
+            : DEFAULT_BOOKING_DURATION,
+        );
+        setStudentName(data.studentName);
+        setStudentEmail(data.studentEmail);
+        setReason(data.reason ?? "");
+        setErrors({});
+        setFormError(null);
+        setChangeLoading(false);
+
+        if (categoryIsOffered && data.categoryId !== null) {
+          void loadAvailability(
+            nextAdvisor.id,
+            data.categoryId,
+            data.durationMinutes,
+            "reset",
+          );
+        }
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") {
+          return;
+        }
+
+        if (!active) {
+          return;
+        }
+
+        setChangeToken(null);
+        setChangeLoading(false);
+        setChangeError(
+          "Vi klarte ikke å hente timen. Du kan bestille en ny time nedenfor.",
+        );
+      }
+    }
+
+    void loadChangeTarget();
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+    // The token is only read on mount; the form takes over after the prefill.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialChangeToken]);
+
+  function cancelChange() {
+    setChangeToken(null);
+    setChangeError(null);
+    setChangeLoading(false);
+  }
+
   function chooseAdvisor(value: string) {
     const nextId = Number(value) || null;
 
@@ -338,6 +471,7 @@ export function BookingForm({
       studentName,
       studentEmail,
       reason,
+      replaces: changeToken ?? undefined,
     };
 
     const parsed = bookingRequestSchema.safeParse(candidate);
@@ -381,6 +515,14 @@ export function BookingForm({
           return;
         }
 
+        if (data.error === "replacesInvalid") {
+          cancelChange();
+          setFormError(
+            "Timen du prøver å endre, kan ikke endres lenger. Den gamle timen er uberørt. Du kan bestille en ny time nedenfor.",
+          );
+          return;
+        }
+
         if (data.error === "invalidRequest") {
           setFormError(
             "Sjekk at navn, e-post og valgt tid er riktig fylt ut.",
@@ -414,6 +556,31 @@ export function BookingForm({
 
   return (
     <form className="booking-form" onSubmit={submitBooking} noValidate>
+      {changeToken ? (
+        <div className="notice change-banner" role="status" aria-live="polite">
+          <p>
+            Du endrer en eksisterende time. Den gamle timen avbestilles først
+            når den nye er lagret.
+            {changeLoading ? " Henter opplysningene om timen …" : null}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            data-size="sm"
+            onClick={cancelChange}
+            disabled={changeLoading}
+          >
+            Avbryt endring
+          </Button>
+        </div>
+      ) : null}
+
+      {changeError ? (
+        <Alert data-color="warning" role="status">
+          {changeError}
+        </Alert>
+      ) : null}
+
       {summaryErrors.length > 0 ? (
         <ErrorSummary id="booking-errors" tabIndex={-1}>
           <ErrorSummary.Heading>
@@ -731,8 +898,12 @@ export function BookingForm({
         ) : null}
 
         <div className="booking-submit">
-          <Button type="submit" loading={submitting} disabled={submitting}>
-            Send inn
+          <Button
+            type="submit"
+            loading={submitting}
+            disabled={submitting || changeLoading}
+          >
+            {changeToken ? "Lagre ny tid" : "Send inn"}
           </Button>
           <Paragraph data-size="sm">
             <a className="text-link" href="/personvern">

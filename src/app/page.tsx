@@ -15,6 +15,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BookingForm } from "@/components/BookingForm";
 import { getPublicAdvisors } from "@/lib/advisorService";
+import { manageTokenSchema } from "@/lib/bookingValidation";
 import { contact } from "@/lib/site";
 
 export const instant = false;
@@ -68,6 +69,13 @@ function parseAdvisorId(value: string | string[] | undefined): number | null {
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
+function parseChangeToken(value: string | string[] | undefined): string | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const parsed = manageTokenSchema.safeParse(raw);
+
+  return parsed.success ? parsed.data : null;
+}
+
 type HomeProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -79,6 +87,7 @@ export default async function Home({ searchParams }: HomeProps) {
     searchParams,
   ]);
   const initialAdvisorId = parseAdvisorId(rawSearchParams.radgiver);
+  const initialChangeToken = parseChangeToken(rawSearchParams.erstatter);
 
   return (
     <>
@@ -274,6 +283,7 @@ export default async function Home({ searchParams }: HomeProps) {
             <BookingForm
               advisors={advisors}
               initialAdvisorId={initialAdvisorId}
+              initialChangeToken={initialChangeToken}
             />
           </div>
         </div>

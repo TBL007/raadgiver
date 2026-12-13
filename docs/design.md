@@ -50,6 +50,10 @@ vanskelig å se.
    datostripe med sju dager om gangen og «Forrige uke»/«Neste uke», og deretter
    kompakte tidsbrikker for den valgte datoen. Dager uten tider er deaktiverte
    og merket med teksten «Ingen ledige tider».
+   Med `?erstatter=<token>` starter skjemaet i endringsmodus: opplysningene fra
+   den gamle timen hentes og fylles inn, og en melding over skjemaet sier at den
+   gamle timen avbestilles først når den nye er lagret. «Avbryt endring» slår av
+   modusen uten å endre adressen.
 7. «Kontakt oss» med telefon, e-post og besøksadresse.
 
 ### Ressurser

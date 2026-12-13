@@ -1862,6 +1862,28 @@ a:hover {
   gap: 1.25rem;
 }
 
+.change-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.change-banner p {
+  margin: 0;
+}
+
+@media (max-width: 40rem) {
+  .change-banner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .change-banner button {
+    justify-self: start;
+  }
+}
+
 .manage-page h1,
 .manage-page p {
   margin: 0;
