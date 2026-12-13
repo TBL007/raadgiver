@@ -32,6 +32,7 @@ import {
 } from "@/lib/bookingState";
 import { isDuplicateKeyError } from "@/lib/dbErrors";
 import { db } from "@/lib/db";
+import { enqueueEmail, triggerOutbox } from "@/lib/outbox";
 import { getReminderSendAfter } from "@/lib/reminderRules";
 import { generateManageToken, hashManageToken } from "@/lib/token";
 import { encryptToken } from "@/lib/tokenCrypto";
@@ -99,27 +100,11 @@ function isBookingDuration(value: number): value is BookingDuration {
   return (BOOKING_DURATIONS as readonly number[]).includes(value);
 }
 
-/** One row per recipient. The message is rendered when the worker sends it. */
-function buildOutboxRow({
-  bookingId,
-  type,
-  toEmail,
-  sendAfter,
-}: {
-  bookingId: string;
+type QueuedEmail = {
   type: EmailType;
   toEmail: string;
   sendAfter: Date;
-}): typeof emailOutbox.$inferInsert {
-  return {
-    bookingId,
-    type,
-    toEmail,
-    status: "pending",
-    attempts: 0,
-    sendAfter,
-  };
-}
+};
 
 /**
  * Creates a booking, its occupied 15-minute slots and the queued emails in one
@@ -281,45 +266,29 @@ export async function createBooking(
 
   const changed = Boolean(replacedBooking);
   const reminderSendAfter = getReminderSendAfter(start, now);
-  const outboxRows: (typeof emailOutbox.$inferInsert)[] = [];
+  const queuedEmails: QueuedEmail[] = [];
 
   if (changed) {
     // One "changed" email per recipient replaces a separate cancellation, so
     // the student and advisor only get the new time in one message.
-    outboxRows.push(
-      buildOutboxRow({
-        bookingId,
-        type: "changed",
-        toEmail: input.studentEmail,
-        sendAfter: now,
-      }),
-      buildOutboxRow({
-        bookingId,
-        type: "changed",
-        toEmail: advisorEmail,
-        sendAfter: now,
-      }),
+    queuedEmails.push(
+      { type: "changed", toEmail: input.studentEmail, sendAfter: now },
+      { type: "changed", toEmail: advisorEmail, sendAfter: now },
     );
   } else {
-    outboxRows.push(
-      buildOutboxRow({
-        bookingId,
-        type: "confirmation",
-        toEmail: input.studentEmail,
-        sendAfter: now,
-      }),
-    );
+    queuedEmails.push({
+      type: "confirmation",
+      toEmail: input.studentEmail,
+      sendAfter: now,
+    });
   }
 
   if (reminderSendAfter) {
-    outboxRows.push(
-      buildOutboxRow({
-        bookingId,
-        type: "reminder",
-        toEmail: input.studentEmail,
-        sendAfter: reminderSendAfter,
-      }),
-    );
+    queuedEmails.push({
+      type: "reminder",
+      toEmail: input.studentEmail,
+      sendAfter: reminderSendAfter,
+    });
   }
 
   try {
@@ -432,7 +401,10 @@ export async function createBooking(
       });
 
       await tx.insert(bookingSlot).values(slots);
-      await tx.insert(emailOutbox).values(outboxRows);
+
+      for (const email of queuedEmails) {
+        await enqueueEmail({ bookingId, ...email }, tx);
+      }
     });
   } catch (error) {
     if (isDuplicateKeyError(error)) {
@@ -441,6 +413,8 @@ export async function createBooking(
 
     throw error;
   }
+
+  triggerOutbox();
 
   return {
     bookingId,
@@ -601,7 +575,7 @@ export async function cancelBookingByToken(
 
   const tokenHash = hashManageToken(token);
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const rows = await tx
       .select({
         id: booking.id,
@@ -682,20 +656,24 @@ export async function cancelBookingByToken(
         ),
       );
 
-    await tx.insert(emailOutbox).values([
-      buildOutboxRow({
+    await enqueueEmail(
+      {
         bookingId: row.id,
         type: "cancelled",
         toEmail: row.studentEmail,
         sendAfter: now,
-      }),
-      buildOutboxRow({
+      },
+      tx,
+    );
+    await enqueueEmail(
+      {
         bookingId: row.id,
         type: "cancelled",
         toEmail: row.advisorEmail,
         sendAfter: now,
-      }),
-    ]);
+      },
+      tx,
+    );
 
     await tx.insert(auditLog).values({
       action: "booking.cancelledByStudent",
@@ -706,6 +684,10 @@ export async function cancelBookingByToken(
 
     return { bookingId: row.id };
   });
+
+  triggerOutbox();
+
+  return result;
 }
 
 export type BookingDetails = {

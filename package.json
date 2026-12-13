@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "test:db": "tsx --conditions=react-server --test src/lib/bookingService.integration.ts",
+    "test:db": "tsx --conditions=react-server --test --test-concurrency=1 \"src/**/*.integration.ts\"",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
