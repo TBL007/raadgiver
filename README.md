@@ -41,6 +41,8 @@ npm run dev
 | `GMAIL_USER` | Gmail-adressen som sender e-post |
 | `GMAIL_APP_PASSWORD` | App Password for Gmail |
 | `CRON_SECRET` | Delt hemmelighet for `/api/cron/*` |
+| `TOKEN_ENCRYPTION_KEY` | 32 tilfeldige byte, base64 (`openssl rand -base64 32`), krypterer den personlige lenken i e-post |
+| `RETENTION_MONTHS` | Antall måneder timer beholdes før opprydding, standard 12 |
 | `CANCEL_DEADLINE_HOURS` | Timer før timen når endring stenger |
 
 Hvis en lokal MariaDB-bruker bruker `caching_sha2_password` uten TLS, kan du legge
@@ -127,9 +129,9 @@ hente lenken fra databasen i ettertid.
    frem til timen starter, eller lag en bestilling som starter om under to timer.
    «Legg til i kalender» laster ned `veiledning.ics`.
 
-Mister du lenken, lager du bare en ny bestilling. E-postsending og cron-ruten
-kommer i en senere fase, så bekreftelsen ligger foreløpig i `emailOutbox` og ikke
-i innboksen.
+Mister du lenken, lager du bare en ny bestilling. Bekreftelsen sendes fra
+`emailOutbox` av en cron-jobb, eller rett etter at bestillingen er lagret. Uten
+Gmail-innstillinger skrives e-posten til terminalen i utvikling.
 
 ## Struktur
 
@@ -160,7 +162,7 @@ scripts/          seed og server-skript
   den gamle timen og bytter den ut i én transaksjon. Feiler den nye tiden, blir
   den gamle timen stående.
 - Norske e-postmaler for bekreftelse, endring, avbestilling, påminnelse og
-  stedsendring, med ferdig rendret HTML og ren tekst i `emailOutbox`.
+  stedsendring, rendret ved sending fra bookingraden.
 - `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
   plassholdersider, og en lesbar liste over alle timer på `/admin/timer`.
 - Personvern og tilgjengelighet med innhold tilpasset prototypen.
@@ -174,23 +176,35 @@ scripts/          seed og server-skript
 - `bookingSlot` har sammensatt primærnøkkel på `(advisorId, slotStart)`.
   Duplikatnøkkel er databasens garanti mot dobbeltbooking.
 - Bestillingslenker bruker et tilfeldig token på 32 byte. Bare SHA-256-hashen
-  lagres i `booking.manageTokenHash`.
+  lagres i `booking.manageTokenHash` og brukes til oppslag. Selve tokenet lagres
+  kryptert (AES-256-GCM) i `booking.manageTokenEnc`, slik at påminnelser og
+  stedsendringer kan bygge lenken når de sendes. Mangler nøkkelen eller lar
+  verdien seg ikke dekryptere, sendes e-posten med teksten «Bruk lenken i
+  bekreftelsen din.» i stedet.
 - Bestillings-e-post sendes ikke i samme forespørsel som bestillingen. Den legges
-  i `emailOutbox` med ferdig rendret innhold og leveres av en cron-jobb i en
-  senere fase. Fordi den personlige lenken inneholder et token som bare finnes når
-  raden lages, ligger den i e-postteksten til meldingen er sendt. Sendingen skal
-  tømme `bodyHtml` og `bodyText` med en gang.
+  i `emailOutbox` som en rad med mottaker og type, og teksten rendres først når
+  meldingen sendes. Ingenting personlig ligger i køen.
+- `POST /api/cron/send-outbox` kjøres hvert minutt og sender due rader. En rad
+  hentes med `SELECT … FOR UPDATE SKIP LOCKED`, så to overlappende kjøringer ikke
+  sender samme melding. En krasjet kjøring etterlater en `sending`-rad som kan
+  hentes på nytt etter ti minutter. Feilede sendinger prøves igjen etter 2, 10, 30
+  og 120 minutter, og går til `failed` etter fem forsøk. SMTP-innlogging og
+  Gmails dagskvote stopper hele kjøringen og lar radene stå `pending`.
+- Etter en committet bestilling, endring eller avbestilling starter appen en
+  bakgrunnssending. Cron-jobben er sikkerhetsnettet. Sett `OUTBOX_AUTO_SEND=false`
+  for å slå av bakgrunnssendingen, for eksempel i tester.
 - Samtidige avbestillinger låser bookingraden med `SELECT … FOR UPDATE`. Bare én
   lykkes, og den neste får `alreadyCancelled`.
 - En endring avbestiller den gamle timen og frigjør `bookingSlot`-radene før den
   nye timen settes inn, slik at eleven kan velge en tid som overlapper den gamle.
-- Databasetestene for avbestilling og endring krever en egen testdatabase:
+- Databasetestene for bestilling, avbestilling, endring og e-postkøen krever en
+  egen testdatabase:
   `TEST_DATABASE_URL=mysql://…/test_booking npm run test:db`. Navnet må begynne
   med `test`, så testene ikke kan peke på utviklingsdata. Uten variabelen hoppes
   testene over.
 - Påloggingskoder sendes direkte fra `emailOTP`-callbacken med en delt pooled
   Nodemailer-transport, uten å vente på sendingen. De går aldri via
-  `emailOutbox`, som lagrer innhold i klartekst.
+  `emailOutbox`, som bare håndterer booking-e-post og ikke skal ha koder.
 - Ledige tider lagres aldri som rader. De beregnes fra regler og unntak, minus
   opptatte `bookingSlot`-rader.
 
@@ -198,4 +212,5 @@ scripts/          seed og server-skript
 
 - [Database](docs/database.md)
 - [API](docs/api.md)
+- [Drift](docs/operations.md)
 - [Design](docs/design.md)

@@ -264,7 +264,48 @@ andre klienter og for fremtidige større lister.
 
 ### `GET /api/health`
 
-Enkel helsesjekk for drift. Returnerer `{ "status": "ok" }` når appen svarer.
+Enkel helsesjekk for drift. Returnerer `{ "status": "ok" }` når databasen svarer,
+ellers 503 med `{ "status": "error" }`. Svaret inneholder ingen detaljer om feilen;
+den logges på serveren.
+
+## Planlagte jobber
+
+Alle cron-rutene er `POST`, krever `x-cron-secret` med verdien fra `CRON_SECRET`,
+og avvises med 404 når hemmeligheten mangler eller er feil, når `CRON_SECRET` ikke
+er satt, eller når forespørselen har `x-forwarded-for`. Sistnevnte betyr at kallet
+må komme fra serveren selv og ikke gjennom nginx. Svarene er JSON med antall, uten
+tekst om enkelttimer eller mottakere. Se `docs/operations.md` for crontab.
+
+### `POST /api/cron/send-outbox`
+
+Sender e-poster som er due. Kjøres hvert minutt.
+
+```json
+{
+  "claimed": 2,
+  "sent": 2,
+  "skipped": 0,
+  "failed": 0,
+  "retried": 0,
+  "aborted": false
+}
+```
+
+`aborted` er `true` når SMTP-innlogging eller Gmails dagskvote feiler. Da settes
+de gjenstående radene tilbake til `pending` uten at forsøkene telles.
+
+### `POST /api/cron/queue-reminders`
+
+Sikkerhetsnett for påminnelser som aldri ble lagt i køen. Kjøres hvert 5. minutt
+og returnerer `{ "queued": 0, "checked": 3 }`. Den lager aldri en påminnelse for
+en time som allerede har en rad.
+
+### `POST /api/cron/cleanup`
+
+Opprydding etter `RETENTION_MONTHS` (standard 12). Returnerer
+`{ "bookings": 4, "emails": 9, "sessions": 2, "verifications": 1 }`. Sletter også
+e-posthistorikk eldre enn 30 dager, utløpte sesjoner og utløpte påloggingskoder,
+og skriver én rad i `auditLog` med `actorUserId = NULL`.
 
 ## Autentisering
 
@@ -283,11 +324,9 @@ Forespørsler om ny kode er begrenset til tre per minutt per IP
 (`rateLimit.customRules`) og tre per minutt per e-postadresse (i minnet i
 prosessen).
 
-## Planlagte ruter
+## Ruter som ikke er bygget ennå
 
-Følgende grupper er dokumentert i prosjektplanen, men ikke bygget i denne fasen:
+Følgende grupper er dokumentert i prosjektplanen, men hører til senere faser:
 
 - `/api/advisor/*` for rådgiverens egne timer og tilgjengelighet
 - `/api/admin/*` for administrator
-- `/api/cron/send-outbox` og `/api/cron/reminders`, som krever `x-cron-secret`
-  og bare skal være tilgjengelige fra localhost
