@@ -73,14 +73,14 @@ export function isBookingUpcoming(
   return new Date(booking.startAt).getTime() >= now.getTime();
 }
 
-export function filterAdvisorBookings(
-  bookings: ReadonlyArray<AdvisorBookingRecord>,
+export function filterAdvisorBookings<T extends AdvisorBookingRecord>(
+  bookings: ReadonlyArray<T>,
   state: Pick<
     BookingQueryState,
     "query" | "category" | "status" | "period"
   >,
   now: Date,
-): AdvisorBookingRecord[] {
+): T[] {
   const needle = normalize(state.query.trim());
 
   return bookings.filter((booking) => {
@@ -114,11 +114,11 @@ export function filterAdvisorBookings(
   });
 }
 
-export function sortAdvisorBookings(
-  bookings: ReadonlyArray<AdvisorBookingRecord>,
+export function sortAdvisorBookings<T extends AdvisorBookingRecord>(
+  bookings: ReadonlyArray<T>,
   sortKey: BookingSortKey,
   direction: SortDirection,
-): AdvisorBookingRecord[] {
+): T[] {
   const factor = direction === "ascending" ? 1 : -1;
 
   return [...bookings].sort((a, b) => {
