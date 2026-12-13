@@ -272,9 +272,10 @@ den logges på serveren.
 
 Alle cron-rutene er `POST`, krever `x-cron-secret` med verdien fra `CRON_SECRET`,
 og avvises med 404 når hemmeligheten mangler eller er feil, når `CRON_SECRET` ikke
-er satt, eller når forespørselen har `x-forwarded-for`. Sistnevnte betyr at kallet
-må komme fra serveren selv og ikke gjennom nginx. Svarene er JSON med antall, uten
-tekst om enkelttimer eller mottakere. Se `docs/operations.md` for crontab.
+er satt, eller når `x-forwarded-for` inneholder en adresse som ikke er loopback.
+Sistnevnte betyr at kallet må komme fra serveren selv og ikke gjennom nginx.
+Svarene er JSON med antall, uten tekst om enkelttimer eller mottakere. Se
+`docs/operations.md` for crontab.
 
 ### `POST /api/cron/send-outbox`
 

@@ -21,9 +21,12 @@ feilet bakgrunnskjøring blir tatt med på neste minutt.
 
 Alle `/api/cron/*`-rutene krever headeren `x-cron-secret` med verdien fra
 `CRON_SECRET`. Rutene svarer 404 når headeren mangler, når verdien er feil, når
-`CRON_SECRET` ikke er satt, eller når forespørselen har `x-forwarded-for`.
-Sistnevnte betyr at et kall som har gått gjennom nginx fra internett avvises;
-bare kall fra serveren selv slipper inn. nginx skal derfor ikke proxy-e
+`CRON_SECRET` ikke er satt, eller når forespørselen kommer fra en annen adresse
+enn loopback. Next.js fyller inn `x-forwarded-for` også for lokale kall, så
+sjekken ser på adressen i headeren: alle oppføringer må være `127.0.0.1` eller
+`::1`. Et kall som har gått gjennom nginx fra internett har klientadressen der og
+avvises, også når noen prøver å forfalske `X-Forwarded-For: 127.0.0.1`, fordi
+nginx legger den ekte adressen etter. nginx skal derfor ikke proxy-e
 `/api/cron/` videre, og brannmuren skal ikke åpne for ruten utenfra.
 
 Del hemmeligheten med cron uten å skrive den i crontab-filen. Legg den i en fil

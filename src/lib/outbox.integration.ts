@@ -414,8 +414,26 @@ suite("email outbox", () => {
     assert.equal(stored[0].reminderSentAt, null);
   });
 
-  it("marks the booking as reminded after a successful reminder", async () => {
-    const startAt = new Date(Date.now() + 20 * 60 * 60 * 1000);
+  it("skips a row without a usable address", async () => {
+    const created = await createBookingFixture();
+    const id = await createOutboxFixture(created.id, {
+      type: "confirmation",
+      toEmail: "",
+    });
+
+    let calls = 0;
+    const result = await outbox.processOutbox({
+      sender: async () => {
+        calls += 1;
+      },
+    });
+
+    assert.equal(result.skipped, 1);
+    assert.equal(calls, 0);
+    assert.equal((await outboxRow(id))?.status, "skipped");
+  });
+
+  it("marks the booking as reminded after a successful reminder", async () => {    const startAt = new Date(Date.now() + 20 * 60 * 60 * 1000);
     const created = await createBookingFixture({ startAt });
     const id = await createOutboxFixture(created.id, { type: "reminder" });
 

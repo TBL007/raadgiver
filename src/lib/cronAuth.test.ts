@@ -65,13 +65,59 @@ describe("requireCronSecret", () => {
     });
   });
 
-  it("rejects a proxied request even with the right secret", () => {
+  it("accepts a proxied local request that Next marked as loopback", () => {
+    withSecret(SECRET, () => {
+      assert.equal(
+        requireCronSecret(
+          request({
+            "x-cron-secret": SECRET,
+            "x-forwarded-for": "::1",
+          }),
+        ),
+        true,
+      );
+      assert.equal(
+        requireCronSecret(
+          request({
+            "x-cron-secret": SECRET,
+            "x-forwarded-for": "127.0.0.1",
+          }),
+        ),
+        true,
+      );
+    });
+  });
+
+  it("rejects a request that came through the proxy", () => {
     withSecret(SECRET, () => {
       assert.equal(
         requireCronSecret(
           request({
             "x-cron-secret": SECRET,
             "x-forwarded-for": "203.0.113.10",
+          }),
+        ),
+        false,
+      );
+      assert.equal(
+        requireCronSecret(
+          request({
+            "x-cron-secret": SECRET,
+            "x-forwarded-for": "203.0.113.10, 198.51.100.4",
+          }),
+        ),
+        false,
+      );
+    });
+  });
+
+  it("rejects a spoofed loopback followed by the real address", () => {
+    withSecret(SECRET, () => {
+      assert.equal(
+        requireCronSecret(
+          request({
+            "x-cron-secret": SECRET,
+            "x-forwarded-for": "127.0.0.1, 203.0.113.10",
           }),
         ),
         false,

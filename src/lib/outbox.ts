@@ -260,11 +260,25 @@ async function markSkipped(id: number): Promise<void> {
 
 type RowOutcome = "sent" | "skipped";
 
+/**
+ * Rows created before phase 4 had no `toEmail` and got an empty value when the
+ * column was added. An address that cannot be valid would fail SMTP on every
+ * attempt, so it is skipped instead.
+ */
+function hasUsableAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
 async function processRow(
   row: OutboxRow,
   sender: MailSender,
   now: Date,
 ): Promise<RowOutcome> {
+  if (!hasUsableAddress(row.toEmail)) {
+    await markSkipped(row.id);
+    return "skipped";
+  }
+
   const loaded = await loadBooking(row.bookingId);
 
   if (!loaded) {
