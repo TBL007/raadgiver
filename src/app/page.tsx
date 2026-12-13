@@ -15,6 +15,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { BookingForm } from "@/components/BookingForm";
 import { getPublicAdvisors } from "@/lib/advisorService";
+import { getSiteContent } from "@/lib/siteContentService";
 import { manageTokenSchema } from "@/lib/bookingValidation";
 import { contact } from "@/lib/site";
 
@@ -82,9 +83,10 @@ type HomeProps = {
 
 export default async function Home({ searchParams }: HomeProps) {
   await connection();
-  const [advisors, rawSearchParams] = await Promise.all([
+  const [advisors, rawSearchParams, content] = await Promise.all([
     getPublicAdvisors(),
     searchParams,
+    getSiteContent(),
   ]);
   const initialAdvisorId = parseAdvisorId(rawSearchParams.radgiver);
   const initialChangeToken = parseChangeToken(rawSearchParams.erstatter);
@@ -99,7 +101,7 @@ export default async function Home({ searchParams }: HomeProps) {
                 Utdannings- og yrkesrådgiver
               </Heading>
               <Paragraph className="hero__lead">
-                Vi hjelper deg med å ta gode valg.
+                {content.heroIntro}
               </Paragraph>
               <div className="hero__actions">
                 <Link className="hero__primary" href="#bestill">
@@ -109,9 +111,7 @@ export default async function Home({ searchParams }: HomeProps) {
                   Se ressurser
                 </Link>
               </div>
-              <p className="hero__note">
-                Du kan også si fra i resepsjonen, telefon {contact.phone}.
-              </p>
+              <p className="hero__note">{content.contactNote}</p>
             </div>
           </div>
         </div>
@@ -175,11 +175,7 @@ export default async function Home({ searchParams }: HomeProps) {
               <Heading level={2} data-size="md">
                 Trenger du noen å snakke med?
               </Heading>
-              <Paragraph>
-                Problemene kan være knyttet til venner, familie eller
-                klassekamerater. En sosialpedagogisk rådgiver hjelper deg. Vi kan
-                også ta kontakt med andre som kan hjelpe utenfor skolen.
-              </Paragraph>
+              <Paragraph>{content.socialCallout}</Paragraph>
             </div>
           </div>
         </div>
