@@ -110,6 +110,27 @@ npm run db:seed      # legg inn utviklingsdata
 npm run admin:create # opprett eller oppgrader en administrator
 ```
 
+## Prøv avbestilling og endring lokalt
+
+Den personlige lenken inneholder et token som bare finnes i klartekst i det
+øyeblikket timen opprettes. Databasen lagrer bare SHA-256-hashen, så du kan ikke
+hente lenken fra databasen i ettertid.
+
+1. Bestill en time på forsiden. Nettleseren går til `/time/<token>?ny=1`.
+2. Kopier adressen og åpne den uten `?ny=1`. Da ser du timen uten
+   bekreftelsesbanneret.
+3. «Endre time» går til `/?erstatter=<token>#bestill`. Skjemaet fylles ut fra den
+   gamle timen, og den nye tiden lagres i én transaksjon.
+4. «Avbestill time» åpner dialogen. Etter avbestilling bytter siden til
+   avbestilt-tilstanden uten omlasting.
+5. For å se den låste tilstanden, sett `CANCEL_DEADLINE_HOURS` høyere enn tiden
+   frem til timen starter, eller lag en bestilling som starter om under to timer.
+   «Legg til i kalender» laster ned `veiledning.ics`.
+
+Mister du lenken, lager du bare en ny bestilling. E-postsending og cron-ruten
+kommer i en senere fase, så bekreftelsen ligger foreløpig i `emailOutbox` og ikke
+i innboksen.
+
 ## Struktur
 
 ```
