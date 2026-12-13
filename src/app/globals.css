@@ -2083,6 +2083,264 @@ a:hover {
   }
 }
 
+/* Advisor booking list */
+.advisor-toolbar {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem 1rem;
+}
+
+.advisor-toolbar__row {
+  display: grid;
+  gap: 1rem;
+}
+
+.advisor-toolbar__search {
+  min-width: 0;
+}
+
+@media (min-width: 48rem) {
+  .advisor-toolbar__row {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+  }
+}
+
+.advisor-toolbar__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.period-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.period-chip {
+  display: inline-block;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--brand-gray-light);
+  border-radius: var(--brand-radius-pill);
+  background: var(--brand-surface);
+  color: var(--brand-dark);
+  font-family: inherit;
+  font-size: var(--ds-font-size-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.period-chip:hover {
+  border-color: var(--brand-green);
+  color: var(--brand-dark);
+}
+
+.period-chip[aria-pressed="true"] {
+  border-color: var(--brand-dark);
+  background: var(--brand-dark);
+  color: var(--brand-dark-contrast);
+}
+
+.period-chip:focus-visible {
+  outline: 3px solid var(--ds-color-focus-outer);
+  outline-offset: 2px;
+}
+
+.sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sort-button:hover {
+  color: var(--brand-dark);
+  text-decoration: underline;
+}
+
+.sort-button:focus-visible {
+  outline: 3px solid var(--ds-color-focus-outer);
+  outline-offset: 2px;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.status-badge--completed {
+  background: var(--brand-tint);
+}
+
+.status-badge--noShow {
+  background: var(--brand-error-soft);
+  color: var(--brand-error);
+}
+
+.status-badge--cancelledByStudent,
+.status-badge--cancelledByAdvisor {
+  background: var(--brand-surface-muted);
+  color: var(--brand-gray-dark);
+  box-shadow: inset 0 0 0 1px var(--brand-gray-light);
+}
+
+.booking-time {
+  display: block;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.booking-time__range,
+.booking-location__address {
+  display: block;
+  color: var(--brand-gray-dark);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.booking-details td {
+  background: var(--brand-surface-muted);
+}
+
+.booking-details dl {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+@media (min-width: 40rem) {
+  .booking-details dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.booking-details dt {
+  color: var(--brand-gray-dark);
+  font-size: var(--ds-font-size-1);
+  font-weight: 700;
+}
+
+.booking-details dd {
+  margin: 0;
+}
+
+.advisor-load-more {
+  display: flex;
+  justify-content: center;
+  margin-block: 1rem;
+}
+
+.advisor-calendar {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(2rem, 5vw, 3rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--brand-gray-light);
+}
+
+.advisor-calendar > * {
+  max-width: 46rem;
+}
+
+@media (max-width: 47.99rem) {
+  .advisor-table {
+    overflow: visible;
+    border: 0;
+  }
+
+  .advisor-table table,
+  .advisor-table tbody,
+  .advisor-table tr,
+  .advisor-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .advisor-table thead {
+    display: none;
+  }
+
+  .advisor-table tbody {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .advisor-table tbody > tr:not(.booking-details) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--brand-gray-light);
+    border-radius: var(--brand-radius-card);
+    background: var(--brand-surface);
+  }
+
+  .advisor-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.15rem 0.5rem;
+    padding: 0;
+    border: 0;
+  }
+
+  .advisor-table td::before {
+    content: attr(data-label);
+    flex: 0 0 7rem;
+    color: var(--brand-gray-dark);
+    font-weight: 700;
+  }
+
+  .advisor-table td[data-label="Handlinger"] {
+    margin-top: 0.5rem;
+  }
+
+  .advisor-table td[data-label="Handlinger"]::before {
+    content: none;
+  }
+
+  .advisor-table .booking-time,
+  .advisor-table .booking-time__range,
+  .advisor-table .booking-location__address {
+    display: inline;
+  }
+
+  .advisor-table tr.booking-details {
+    margin-top: -0.5rem;
+    padding: 0.85rem 1rem;
+    border: 1px dashed var(--brand-gray-light);
+    border-radius: 0 0 var(--brand-radius-card) var(--brand-radius-card);
+    background: var(--brand-surface-muted);
+  }
+
+  .advisor-table tr.booking-details > td {
+    display: block;
+  }
+
+  .advisor-table tr.booking-details > td::before {
+    content: none;
+  }
+}
+
 /* Resource page extras */
 .step-card__link {
   margin-top: auto;

@@ -1,4 +1,4 @@
-import { createEvent, type EventAttributes } from "ics";
+import { createEvent, createEvents, type EventAttributes } from "ics";
 
 export type BookingIcsInput = {
   bookingId: string;
@@ -44,8 +44,8 @@ function descriptionFor(input: BookingIcsInput): string {
  * lifecycle, and the sequence increases on cancel, change and location change
  * so calendars update the existing event instead of adding a new one.
  */
-export function buildBookingIcs(input: BookingIcsInput): string {
-  const attributes: EventAttributes = {
+function toEventAttributes(input: BookingIcsInput): EventAttributes {
+  return {
     start: input.startAt.getTime(),
     startInputType: "utc",
     startOutputType: "utc",
@@ -68,8 +68,37 @@ export function buildBookingIcs(input: BookingIcsInput): string {
       },
     ],
   };
+}
 
-  const { error, value } = createEvent(attributes);
+/** Builds a single-event calendar, used by links and email attachments. */
+export function buildBookingIcs(input: BookingIcsInput): string {
+  const { error, value } = createEvent(toEventAttributes(input));
+
+  if (error || !value) {
+    throw error ?? new Error("Kunne ikke lage kalenderfil");
+  }
+
+  return value;
+}
+
+/**
+ * Builds one calendar with several events, used by the advisor's download and
+ * calendar subscription. An empty list still returns a valid calendar so the
+ * subscription does not fail before the first booking.
+ */
+export function buildBookingsIcs(inputs: BookingIcsInput[]): string {
+  if (inputs.length === 0) {
+    return [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//raadgiver//Rådgivertime//NO",
+      "CALSCALE:GREGORIAN",
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n");
+  }
+
+  const { error, value } = createEvents(inputs.map(toEventAttributes));
 
   if (error || !value) {
     throw error ?? new Error("Kunne ikke lage kalenderfil");

@@ -1,5 +1,6 @@
 import { Heading, Paragraph } from "@digdir/designsystemet-react";
 import type { Metadata } from "next";
+import { connection } from "next/server";
 import { getAllBookings, bookingStatusLabel } from "@/lib/bookingService";
 import { formatDateTime, formatTime } from "@/lib/time";
 
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminBookingsPage() {
+  await connection();
   const bookings = await getAllBookings();
 
   return (
