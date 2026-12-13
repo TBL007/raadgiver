@@ -51,21 +51,43 @@ automatisk utenfor produksjon. Bruk TLS med gyldig sertifikat i produksjon.
 
 ### Testkontoer fra seed
 
-Seed-skriptet lager tre kontoer. Det finnes ingen offentlig registrering. Logg inn
-på `/logg-inn` med en engangskode. I utvikling skrives koden ut i terminalen, og
-e-post sendes bare når Gmail-innstillingene er satt.
+Seed-skriptet lager seks kontoer. Det finnes ingen offentlig registrering. Logg
+inn på `/logg-inn` med en engangskode. I utvikling skrives koden ut i
+terminalen, og e-post sendes bare når Gmail-innstillingene er satt.
 
 | E-post | Rolle |
 | --- | --- |
 | `admin@example.test` | admin |
-| `advisor1@example.test` | rådgiver |
-| `advisor2@example.test` | rådgiver |
+| `thomas@example.test` | rådgiver |
+| `liv@example.test` | rådgiver |
+| `marit@example.test` | rådgiver |
+| `margrethe@example.test` | rådgiver |
+| `guro@example.test` | rådgiver |
 
-Skriptet lager også kategorier, to steder, ukentlig tilgjengelighet, ett unntak,
-sju ressurstemaer og fjorten ressurser. Det kan kjøres flere ganger: det
-oppdaterer seed-dataene og bygger opp igjen regler og kategorikoblinger, uten å
-røre eksisterende bestillinger. Skriptet nekter å kjøre når `NODE_ENV` er
-`production`.
+Skriptet lager også:
+
+- fem kategorier der hver rådgiver tilbyr tre eller fire ulike, to steder,
+  13 faste tider og sju unntak (helt stengt dag, delvis stengt, ekstra tid,
+  annet sted hele dagen og «Planleggingsdag»), både historisk og fremover
+- 65 timer med elevadresser på `@seed.example.test`: 20 gjennomført,
+  3 ikke møtt, 13 avbestilt (9 av elev, 4 av rådgiver), 29 kommende, inkludert
+  tre erstattede par, én time i dag og én inne i avbestillingsfristen
+- e-postkø som speiler historikken (bekreftelse, påminnelse, avbestilling,
+  endring, stedsendring) med både sendte, ventende, hoppede og en feilet rad
+- revisjonslogg for avbestillinger, statusendringer, erstatninger og
+  adminhandlinger
+- sju ressurstemaer og fjorten ressurser
+
+Alle datoer er relative til når skriptet kjøres, og tilfeldighetene er en fast
+seedet generator, så innholdet er gjenkjennelig fra gang til gang. Skriptet
+verifiserer at timer ikke overlapper, at booked/completed har riktig antall
+slots og at avbestilte ikke har noen, og skriver ut fire fungerende
+administrasjonslenker til slutt.
+
+`npm run db:seed` kan kjøres så mange ganger du vil: tidligere seedede bestillinger
+(e-post på `seed.example.test`) slettes og lages på nytt, mens annen data
+oppdateres. Det er slik du nullstiller utviklingsdataene. Skriptet nekter å kjøre
+når `NODE_ENV` er `production`.
 
 ### Første administrator
 
