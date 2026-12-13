@@ -11,7 +11,7 @@ serveren og skal aldri inn i repoet.
 | E-postkø | `POST /api/cron/send-outbox` | hvert minutt | Sender due e-poster, prøver på nytt ved feil og hopper over e-post som ikke lenger er relevant |
 | Påminnelser | `POST /api/cron/queue-reminders` | hvert 5. minutt | Sikkerhetsnett som legger inn påminnelse for timer som mangler en |
 | Opprydding | `POST /api/cron/cleanup` | ukentlig | Sletter timer eldre enn `RETENTION_MONTHS`, gammel e-posthistorikk, utløpte sesjoner og påloggingskoder |
-| Sikkerhetskopi | `scripts/backup-database.sh` | hver natt | Tar `mysqldump` av databasen til en fil utenfor repoet |
+| Sikkerhetskopi | `mysqldump` via cron | hver natt | Tar en `mysqldump` av databasen til en fil utenfor repoet |
 
 Sending av bekreftelse skjer også i bakgrunnen rett etter at en bestilling er
 committet. Cron-jobben er sikkerhetsnettet, ikke eneste vei til sending, så en
@@ -51,8 +51,12 @@ CRON_SECRET=<verdi fra .env>
 15 3 * * 0 set -a; . /etc/raadgiver/cron.env; set +a; curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" http://127.0.0.1:3000/api/cron/cleanup >/dev/null
 
 # Sikkerhetskopi: hver natt kl. 02.30
-30 2 * * * /opt/raadgiver/scripts/backup-database.sh >>/var/log/raadgiver-backup.log 2>&1
+30 2 * * * mysqldump --single-transaction --defaults-extra-file=/etc/raadgiver/backup.cnf raadgiver | gzip > /var/backups/raadgiver/raadgiver-$(date +\%F).sql.gz
 ```
+
+`/etc/raadgiver/backup.cnf` inneholder databasebruker og passord og skal ha
+rettigheter `600`. Mappen `/var/backups/raadgiver` bør ligge utenfor repoet og
+rotasjon av gamle filer bør settes opp, for eksempel med `logrotate`.
 
 `-f` gjør at curl gir en feilkode ved HTTP-feil, så feilede kjøringer havner i
 cron-loggen. Svarene er små JSON-objekter med antall, for eksempel
