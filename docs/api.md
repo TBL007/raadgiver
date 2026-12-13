@@ -206,6 +206,26 @@ Svar `200`:
 { "status": "cancelled", "bookingId": "0b7c2d6e-6f4c-4c1e-9d0f-8c5f5a1f2b3c" }
 ```
 
+### `GET /api/bookings/:token/calendar.ics`
+
+Returnerer timen som en kalenderfil. Svaret er ikke JSON:
+
+```
+Content-Type: text/calendar; charset=utf-8
+Content-Disposition: attachment; filename="veiledning.ics"
+Cache-Control: no-store
+```
+
+Filen inneholder `UID` på formen `booking-{id}@{vert}`, `SEQUENCE` fra
+`booking.sequence`, start og slutt i UTC, `SUMMARY` «Veiledning hos {rådgiver}»,
+`LOCATION`, en `DESCRIPTION` med kategori, grunn og lenken til `/time/[token]`, og
+en påminnelse (`VALARM`) én time før. Avbestilte og endrede timer gir
+`METHOD:CANCEL` og `STATUS:CANCELLED`, slik at en kalender som allerede har
+hendelsen, fjerner den i stedet for å legge til en ny.
+
+| Status | `error` | Betydning |
+| --- | --- | --- |
+| 404 | `notFound` | Ukjent eller utløpt lenke |
 
 ### `GET /api/resources`
 
