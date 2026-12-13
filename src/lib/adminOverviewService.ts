@@ -1,6 +1,6 @@
 import "server-only";
-import { and, count, eq, gte } from "drizzle-orm";
-import { advisor, booking, emailOutbox } from "@/db/schema";
+import { and, count, desc, eq, gte } from "drizzle-orm";
+import { advisor, auditLog, booking, emailOutbox, user } from "@/db/schema";
 import { db } from "@/lib/db";
 
 export type AdminOverviewCounters = {
@@ -43,4 +43,41 @@ export async function getAdminOverviewCounters(
     activeAdvisors: activeAdvisors[0]?.value ?? 0,
     failedEmails: failed[0]?.value ?? 0,
   };
+}
+
+export type AuditLogRecord = {
+  id: number;
+  actorName: string | null;
+  action: string;
+  entityType: string;
+  entityId: string;
+  createdAt: string;
+  metadata: Record<string, unknown> | null;
+};
+
+export const AUDIT_LOG_LIMIT = 500;
+
+/** The newest audit rows, read-only, for the admin log page. */
+export async function listAuditLog(
+  limit: number = AUDIT_LOG_LIMIT,
+): Promise<AuditLogRecord[]> {
+  const rows = await db
+    .select({
+      id: auditLog.id,
+      actorName: user.name,
+      action: auditLog.action,
+      entityType: auditLog.entityType,
+      entityId: auditLog.entityId,
+      createdAt: auditLog.createdAt,
+      metadata: auditLog.metadata,
+    })
+    .from(auditLog)
+    .leftJoin(user, eq(auditLog.actorUserId, user.id))
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
+    .limit(limit);
+
+  return rows.map((row) => ({
+    ...row,
+    createdAt: row.createdAt.toISOString(),
+  }));
 }
