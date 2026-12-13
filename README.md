@@ -163,8 +163,25 @@ scripts/          seed og server-skript
   den gamle timen stående.
 - Norske e-postmaler for bekreftelse, endring, avbestilling, påminnelse og
   stedsendring, rendret ved sending fra bookingraden.
-- `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
-  plassholdersider, og en lesbar liste over alle timer på `/admin/timer`.
+- `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall, og
+  en lesbar liste over alle timer på `/admin/timer`.
+- Rådgiverområdet `/radgiver/*` med sesjonsbasert tilgang, sidepanel og
+  utlogging:
+  - **Mine timer**: egne bookinger lastet ett sted, med søk, kategori-,
+    status- og periodefilter, sorterbare kolonner og mobilkort. Rådgiveren kan
+    avbestille med valgfri årsak, sende en ekstra påminnelse (maks én per time)
+    og markere timen som gjennomført eller ikke møtt. Alle handlinger bekreftes
+    i dialog og oppdaterer tabellen uten omlasting.
+  - **Kalender**: nedlasting av `.ics` og et privat abonnementstoken som kan
+    kopieres eller lages på nytt.
+  - **Tilgjengelighet**: faste ukentlige tider og unntak per dag (stengt, ekstra
+    tid eller annet sted), med forhåndsvisning av de neste 14 dagene. Endringer
+    som berører fremtidige timer viser en advarsel der rådgiveren kan beholde
+    eller avbestille dem.
+  - **Kategorier**: velg hvilke kategorier du tilbyr, og opprett nye felles
+    kategorier.
+  - **Steder**: opprett og rediger felles steder. Deaktivering blokkeres når et
+    sted fortsatt brukes, og endringer synkroniseres til fremtidige timer.
 - Personvern og tilgjengelighet med innhold tilpasset prototypen.
 
 ## Tekniske notater

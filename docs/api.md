@@ -308,6 +308,100 @@ Opprydding etter `RETENTION_MONTHS` (standard 12). Returnerer
 e-posthistorikk eldre enn 30 dager, utløpte sesjoner og utløpte påloggingskoder,
 og skriver én rad i `auditLog` med `actorUserId = NULL`.
 
+## Rådgiverruter
+
+Alle `/api/advisor/*`-rutene krever en innlogget rådgiver. Rådgiverraden hentes
+alltid fra sesjonen, aldri fra forespørselen. Manglende sesjon gir `401
+{ "error": "unauthorized" }`, en annen rolle gir `403 { "error": "forbidden" }`.
+En administrator får ikke rådgivertilgang automatisk. Alle svarene har
+`Cache-Control: no-store` og `Referrer-Policy: no-referrer`.
+
+Alle endringer skriver en rad i `auditLog` med `actorUserId` fra sesjonen.
+
+### `GET /api/advisor/bookings?from=&to=&offset=`
+
+Rådgiverens egne timer i et tidsrom, sortert på starttid. `from` og `to` er
+ISO-tidspunkter og er valgfrie; standard er 30 dager tilbake til 90 dager fram.
+Maks 500 rader per tidsrom, 100 per svar, og `offset` henter neste del med «Last
+inn flere». Svarer `{ "bookings": [], "hasMore": false }`.
+
+### `POST /api/advisor/bookings/:id/cancel`
+
+Avbestiller rådgiverens egen time, med valgfri `{ "reason": "..." }`. Slottene
+slettes, ventende påminnelser hoppes over, `sequence` økes, og `cancelled`-e-post
+legges i køen til elev og rådgiver i samme transaksjon. Gjentatt kall på en
+allerede avbestilt time er idempotent og sender ingen ny e-post. Andre statuser
+gir `409`.
+
+### `POST /api/advisor/bookings/:id/remind`
+
+Legger en `reminder` til eleven i køen med `sendAfter = now`. Bare kommende
+`booked`-timer. Maks én påminnelse per time per time; ellers `429` med norsk
+melding.
+
+### `POST /api/advisor/bookings/:id/status`
+
+Setter `{ "status": "completed" | "noShow" }`. Bare etter starttidspunktet og
+bare fra `booked`.
+
+### `GET /api/advisor/bookings.ics`
+
+Kalenderfil med alle kommende `booked`-timer. `UID` er stabil per booking og
+`SEQUENCE` følger tabellen.
+
+### `GET /api/advisor/feed/:token/calendar.ics`
+
+Offentlig abonnementskalender med samme timer, gitt at tokenet finnes. Svarer
+`Cache-Control: private, max-age=300`. Alle som har lenken kan se timene.
+
+### `POST /api/advisor/feed/regenerate`
+
+Lager et nytt abonnementstoken og ugyldiggjør det gamle.
+
+### `/api/advisor/availability-rules`
+
+`GET` lister faste tider, `POST` lager en, `PATCH`/`DELETE` på `/:id` endrer eller
+sletter. Body har `weekday` (1–7), `startMinute`, `endMinute`, `locationId`,
+`validFrom`, `validTo` og `active`. Tider må ligge på 15-minuttersrutenettet, og
+slutten må være etter starten. En helt lik regel avvises med `409`.
+
+Om endringen gjør kommende bookinger ugyldige, svarer ruten først
+`409 { "error": "affectedBookings", "bookings": [...] }`. Kall samme rute på
+nytt med `affectedAction: "keep"` for å beholde timene, eller `"cancel"` for å
+avbestille dem med e-post til elevene. Ingenting slettes automatisk.
+
+### `/api/advisor/availability-exceptions`
+
+Samme mønster som reglene. Body har `date`, `type` (`blocked`, `extra` eller
+`locationOverride`), valgfri `startMinute`/`endMinute`, `locationId` og `note`.
+`extra` krever tid og sted, `locationOverride` gjelder hele dagen og krever sted.
+
+### `GET /api/advisor/availability-preview?from=&to=`
+
+Ledige vinduer og antall bookede timer per dag for en kort periode (maks 31
+dager, standard 14 dager framover). Bruker samme beregning som den offentlige
+bestillingssiden.
+
+### `GET /api/advisor/categories` og `PUT /api/advisor/categories`
+
+`GET` lister alle aktive kategorier med `selected` for de rådgiveren tilbyr.
+`PUT` erstatter utvalget med `{ "categoryIds": [1, 2] }`; minst én kategori
+kreves, og alle id-ene må finnes og være aktive.
+
+### `POST /api/categories`
+
+Rådgiver kan opprette en felles kategori med `{ "name": "...", "description":
+"..." }`. Navnet må være unikt. Endring og deaktivering av felles kategorier er
+forbeholdt administrator i en senere fase.
+
+### `/api/locations`
+
+`GET` lister alle steder, `POST` lager et, og `PATCH /api/locations/:id` endrer
+`name`, `address`, `onlineUrl` og `active`. Et sted som brukes av en aktiv regel
+eller et unntak kan ikke deaktiveres (`409 { "error": "inUse" }`). Etter en
+endring oppdateres fremtidige bookinger som får nytt sted, med økt `sequence` og
+én `locationChanged`-e-post hver.
+
 ## Autentisering
 
 ### `/api/auth/[...all]`
@@ -329,5 +423,4 @@ prosessen).
 
 Følgende grupper er dokumentert i prosjektplanen, men hører til senere faser:
 
-- `/api/advisor/*` for rådgiverens egne timer og tilgjengelighet
 - `/api/admin/*` for administrator
