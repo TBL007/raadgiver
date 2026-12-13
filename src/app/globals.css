@@ -2483,8 +2483,7 @@ a:hover {
 }
 
 /* Category selection */
-.category-list {
-  display: grid;
+.category-list {  display: grid;
   gap: 0.5rem;
   max-width: 62rem;
   margin: 0;
@@ -2566,4 +2565,60 @@ a:hover {
   font-size: 2rem;
   font-weight: 700;
   letter-spacing: 0.05em;
+}
+
+/* Admin overview counters */
+.admin-counters {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+@media (min-width: 40rem) {
+  .admin-counters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .admin-counters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.admin-counter {
+  display: grid;
+  gap: 0.15rem;
+  padding: 1.1rem 1.25rem;
+  border: 1px solid var(--brand-gray-light);
+  border-left: 4px solid var(--brand-green);
+  border-radius: var(--brand-radius-card);
+  background: var(--brand-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.admin-counter:hover {
+  border-color: var(--brand-green);
+}
+
+.admin-counter:focus-visible {
+  outline: 2px solid var(--brand-green);
+  outline-offset: 2px;
+}
+
+.admin-counter__value {
+  font-family: var(--ds-font-family-heading, var(--ds-font-family));
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.admin-counter__label {
+  font-weight: 700;
+}
+
+.admin-counter__note {
+  color: var(--brand-gray-dark);
+  font-size: var(--ds-font-size-1);
 }
