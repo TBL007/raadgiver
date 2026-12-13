@@ -1,13 +1,14 @@
-import "server-only";
 import type { EmailType } from "@/db/schema";
+import { buildBookingIcs } from "@/lib/ics";
 import { contact, SCHOOL_NAME } from "@/lib/site";
 import { formatDateTime } from "@/lib/time";
 
 export type EmailRecipientRole = "student" | "advisor";
 
-export type BookingEmailDetails = {
-  type: EmailType;
-  recipientRole?: EmailRecipientRole;
+export type EmailRenderContext = {
+  bookingId: string;
+  sequence: number;
+  recipientRole: EmailRecipientRole;
   studentName: string;
   advisorName: string;
   categoryName: string | null;
@@ -19,13 +20,24 @@ export type BookingEmailDetails = {
   reason: string | null;
   /** Optional reason the student gave when cancelling. */
   cancellationReason?: string | null;
-  manageUrl: string;
+  /**
+   * Null when the booking predates TOKEN_ENCRYPTION_KEY or the stored token
+   * cannot be decrypted. The email then points to the original confirmation.
+   */
+  manageUrl: string | null;
+};
+
+export type EmailAttachment = {
+  filename: string;
+  content: string;
+  contentType?: string;
 };
 
 export type RenderedEmail = {
   subject: string;
   html: string;
   text: string;
+  attachments: EmailAttachment[];
 };
 
 const SUBJECTS: Record<EmailType, string> = {
@@ -37,6 +49,16 @@ const SUBJECTS: Record<EmailType, string> = {
 };
 
 const PROTOTYPE_NOTICE = "Dette er en prototype laget som skoleoppgave.";
+
+const LINK_LABELS: Record<EmailType, string> = {
+  confirmation: "Se, endre eller avbestill",
+  changed: "Se, endre eller avbestill",
+  reminder: "Se, endre eller avbestill",
+  locationChanged: "Se, endre eller avbestill",
+  cancelled: "Bestill ny time",
+};
+
+const MISSING_LINK_TEXT = "Bruk lenken i bekreftelsen din.";
 
 function escapeHtml(value: string): string {
   return value
@@ -85,41 +107,49 @@ function introduction(
   }
 }
 
-function detailLines(details: BookingEmailDetails): { label: string; value: string }[] {
+function detailLines(
+  context: EmailRenderContext,
+): { label: string; value: string }[] {
   const lines = [
-    { label: "Tid", value: formatDateTime(details.startAt) },
-    { label: "Lengde", value: `${details.durationMinutes} minutter` },
-    { label: "Rådgiver", value: details.advisorName },
-    { label: "Kategori", value: details.categoryName ?? "Ikke angitt" },
+    { label: "Tid", value: formatDateTime(context.startAt) },
+    { label: "Lengde", value: `${context.durationMinutes} minutter` },
+    { label: "Rådgiver", value: context.advisorName },
+    { label: "Kategori", value: context.categoryName ?? "Ikke angitt" },
     {
       label: "Sted",
-      value: `${details.locationName}, ${details.locationAddress}`,
+      value: `${context.locationName}, ${context.locationAddress}`,
     },
   ];
 
-  if (details.reason) {
-    lines.push({ label: "Grunn", value: details.reason });
+  if (context.reason) {
+    lines.push({ label: "Grunn", value: context.reason });
   }
 
-  if (details.cancellationReason) {
-    lines.push({ label: "Årsak til avbestilling", value: details.cancellationReason });
+  if (context.cancellationReason) {
+    lines.push({
+      label: "Årsak til avbestilling",
+      value: context.cancellationReason,
+    });
   }
 
   return lines;
 }
 
-function plainText(details: BookingEmailDetails): string {
-  const role = details.recipientRole ?? "student";
+function plainText(type: EmailType, context: EmailRenderContext): string {
+  const role = context.recipientRole;
   const greeting =
-    role === "student" ? `Hei ${details.studentName}!` : "Hei!";
+    role === "student" ? `Hei ${context.studentName}!` : "Hei!";
+  const linkLine = context.manageUrl
+    ? `${LINK_LABELS[type]}: ${context.manageUrl}`
+    : MISSING_LINK_TEXT;
   const lines = [
     greeting,
     "",
-    introduction(details.type, role, details.studentName),
+    introduction(type, role, context.studentName),
     "",
-    ...detailLines(details).map((line) => `${line.label}: ${line.value}`),
+    ...detailLines(context).map((line) => `${line.label}: ${line.value}`),
     "",
-    `Se, endre eller avbestill: ${details.manageUrl}`,
+    linkLine,
     "",
     `Trenger du hjelp? Ring skolen på ${contact.phone}.`,
     "",
@@ -131,27 +161,30 @@ function plainText(details: BookingEmailDetails): string {
   return lines.join("\n");
 }
 
-function html(details: BookingEmailDetails): string {
-  const role = details.recipientRole ?? "student";
+function html(type: EmailType, context: EmailRenderContext): string {
+  const role = context.recipientRole;
   const greeting =
-    role === "student" ? `Hei ${escapeHtml(details.studentName)}!` : "Hei!";
-  const rows = detailLines(details)
+    role === "student" ? `Hei ${escapeHtml(context.studentName)}!` : "Hei!";
+  const rows = detailLines(context)
     .map(
       (line) =>
         `<li style="margin:0 0 8px;"><strong>${escapeHtml(line.label)}:</strong> ${multilineHtml(line.value)}</li>`,
     )
     .join("");
+  const linkBlock = context.manageUrl
+    ? `<p style="margin:0 0 20px;"><a href="${escapeHtml(context.manageUrl)}" style="display:inline-block;padding:12px 18px;background:#005850;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">${LINK_LABELS[type]}</a></p>`
+    : `<p style="margin:0 0 20px;">${MISSING_LINK_TEXT}</p>`;
 
   return [
     "<!doctype html>",
     '<html lang="nb">',
     "<body style=\"margin:0;padding:24px;background:#f6f8f7;color:#3d4543;font-family:Roboto,Arial,sans-serif;line-height:1.5;\">",
     '<div style="max-width:560px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #cfd2d3;border-radius:8px;">',
-    `<h1 style="margin:0 0 16px;font-family:'Roboto Slab',Georgia,serif;font-size:24px;line-height:1.3;color:#005850;">${escapeHtml(SUBJECTS[details.type])}</h1>`,
+    `<h1 style="margin:0 0 16px;font-family:'Roboto Slab',Georgia,serif;font-size:24px;line-height:1.3;color:#005850;">${escapeHtml(SUBJECTS[type])}</h1>`,
     `<p style="margin:0 0 8px;">${greeting}</p>`,
-    `<p style="margin:0 0 16px;">${multilineHtml(introduction(details.type, role, details.studentName))}</p>`,
+    `<p style="margin:0 0 16px;">${multilineHtml(introduction(type, role, context.studentName))}</p>`,
     `<ul style="margin:0 0 20px;padding:0;list-style:none;">${rows}</ul>`,
-    `<p style="margin:0 0 20px;"><a href="${escapeHtml(details.manageUrl)}" style="display:inline-block;padding:12px 18px;background:#005850;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:700;">Se, endre eller avbestill</a></p>`,
+    linkBlock,
     `<p style="margin:0 0 20px;">Trenger du hjelp? Ring skolen på <a href="${escapeHtml(contact.phoneHref)}" style="color:#005850;">${escapeHtml(contact.phone)}</a>.</p>`,
     `<p style="margin:0;font-size:12px;color:#6f7271;">${escapeHtml(PROTOTYPE_NOTICE)}</p>`,
     "</div>",
@@ -160,11 +193,54 @@ function html(details: BookingEmailDetails): string {
   ].join("");
 }
 
-/** Renders the full Norwegian email for one booking and one recipient role. */
-export function renderBookingEmail(details: BookingEmailDetails): RenderedEmail {
+function attachmentsFor(
+  type: EmailType,
+  context: EmailRenderContext,
+): EmailAttachment[] {
+  if (
+    type !== "confirmation" &&
+    type !== "changed" &&
+    type !== "cancelled"
+  ) {
+    return [];
+  }
+
+  const ics = buildBookingIcs({
+    bookingId: context.bookingId,
+    sequence: context.sequence,
+    startAt: context.startAt,
+    endAt: context.endAt,
+    advisorName: context.advisorName,
+    categoryName: context.categoryName,
+    locationName: context.locationName,
+    locationAddress: context.locationAddress,
+    reason: context.reason,
+    manageUrl: context.manageUrl,
+    cancelled: type === "cancelled",
+  });
+
+  return [
+    {
+      filename: "veiledning.ics",
+      content: ics,
+      contentType: "text/calendar; charset=utf-8",
+    },
+  ];
+}
+
+/**
+ * Renders the full Norwegian email for one booking and one recipient role.
+ * Called by the outbox worker when the message is actually sent, so no email
+ * text or personal link is stored in the database.
+ */
+export function renderEmail(
+  type: EmailType,
+  context: EmailRenderContext,
+): RenderedEmail {
   return {
-    subject: SUBJECTS[details.type],
-    html: html(details),
-    text: plainText(details),
+    subject: SUBJECTS[type],
+    html: html(type, context),
+    text: plainText(type, context),
+    attachments: attachmentsFor(type, context),
   };
 }

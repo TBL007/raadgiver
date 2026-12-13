@@ -8,6 +8,7 @@ import {
   DEFAULT_BOOKING_DURATION,
 } from "./availability";
 import { getIsoWeekday, osloDateTimeToUtc, toOsloDateString } from "./time";
+import { decryptToken } from "./tokenCrypto";
 
 /**
  * Database tests for the booking lifecycle. They are opt-in because they need a
@@ -21,6 +22,12 @@ import { getIsoWeekday, osloDateTimeToUtc, toOsloDateString } from "./time";
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
 const MARKER = `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+// A fixed key is enough for tests. Auto-send is disabled so the background
+// worker does not race the assertions on freshly queued rows.
+process.env.TOKEN_ENCRYPTION_KEY =
+  process.env.TOKEN_ENCRYPTION_KEY ?? "InJLjnYjby4yerDP1lcboV2DAAisocXsGLgQaBdogrI=";
+process.env.OUTBOX_AUTO_SEND = "false";
 
 function databaseNameFromUrl(url: string): string | null {
   try {
@@ -257,6 +264,8 @@ suite("booking management service", () => {
     assert.ok(stored);
     assert.notEqual(stored.manageTokenHash, created.manageToken);
     assert.equal(stored.manageTokenHash.length, 64);
+    assert.ok(stored.manageTokenEnc);
+    assert.equal(decryptToken(stored.manageTokenEnc), created.manageToken);
   });
 
   it("returns null for an unknown token", async () => {
@@ -332,14 +341,9 @@ suite("booking management service", () => {
     assert.equal(reminders[0].status, "skipped");
     assert.equal(cancelled.length, 2);
     assert.deepEqual(
-      cancelled.map((row) => row.recipient).sort(),
+      cancelled.map((row) => row.toEmail).sort(),
       [advisorEmail, studentEmail].sort(),
     );
-    for (const mail of cancelled) {
-      assert.match(mail.bodyText ?? "", /avbestilt/i);
-      assert.match(mail.bodyHtml ?? "", /avbestilt/i);
-      assert.ok((mail.bodyText ?? "").includes(created.manageToken));
-    }
 
     const audits = await db
       .select()
@@ -464,11 +468,11 @@ suite("booking management service", () => {
     );
     assert.equal(changed.length, 2);
     assert.deepEqual(
-      changed.map((row) => row.recipient).sort(),
+      changed.map((row) => row.toEmail).sort(),
       [advisorEmail, studentEmail].sort(),
     );
     assert.equal(
-      changed.filter((row) => row.recipient === studentEmail).length,
+      changed.filter((row) => row.toEmail === studentEmail).length,
       1,
     );
     assert.equal(

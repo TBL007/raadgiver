@@ -24,20 +24,17 @@ import {
   getOfferedSlot,
 } from "@/lib/availabilityService";
 import { getAdvisorCategory } from "@/lib/advisorService";
-import { buildManageUrl } from "@/lib/appUrl";
 import {
   canManageBooking,
   getCancelDeadlineHours,
   resolveBookingState,
   type BookingLifecycleState,
 } from "@/lib/bookingState";
+import { isDuplicateKeyError } from "@/lib/dbErrors";
 import { db } from "@/lib/db";
-import {
-  renderBookingEmail,
-  type BookingEmailDetails,
-  type EmailRecipientRole,
-} from "@/lib/emailTemplates";
+import { getReminderSendAfter } from "@/lib/reminderRules";
 import { generateManageToken, hashManageToken } from "@/lib/token";
+import { encryptToken } from "@/lib/tokenCrypto";
 import { toOsloDateString } from "@/lib/time";
 
 export class BookingError extends Error {
@@ -102,49 +99,25 @@ function isBookingDuration(value: number): value is BookingDuration {
   return (BOOKING_DURATIONS as readonly number[]).includes(value);
 }
 
-/** MySQL duplicate-key error, used by the double-booking guarantee. */
-export function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    ("code" in error || "errno" in error) &&
-    ((error as { code?: string }).code === "ER_DUP_ENTRY" ||
-      (error as { errno?: number }).errno === 1062)
-  );
-}
-
-type EmailContext = Omit<BookingEmailDetails, "type" | "recipientRole">;
-
+/** One row per recipient. The message is rendered when the worker sends it. */
 function buildOutboxRow({
   bookingId,
   type,
-  recipient,
-  recipientRole,
-  details,
+  toEmail,
   sendAfter,
 }: {
   bookingId: string;
   type: EmailType;
-  recipient: string;
-  recipientRole: EmailRecipientRole;
-  details: EmailContext;
+  toEmail: string;
   sendAfter: Date;
 }): typeof emailOutbox.$inferInsert {
-  const rendered = renderBookingEmail({
-    ...details,
-    type,
-    recipientRole,
-  });
-
   return {
     bookingId,
     type,
-    recipient,
+    toEmail,
     status: "pending",
     attempts: 0,
     sendAfter,
-    bodyHtml: rendered.html,
-    bodyText: rendered.text,
   };
 }
 
@@ -196,7 +169,6 @@ export async function createBooking(
     throw new BookingError("advisorUnavailable", "The advisor is not active.");
   }
 
-  const advisorName = advisorRows[0].name;
   const advisorEmail = advisorRows[0].email;
 
   const chosenCategory = await getAdvisorCategory(
@@ -294,7 +266,7 @@ export async function createBooking(
   const bookingId = randomUUID();
   const manageToken = generateManageToken();
   const manageTokenHash = hashManageToken(manageToken);
-  const manageUrl = buildManageUrl(manageToken);
+  const manageTokenEnc = encryptToken(manageToken);
   const end = new Date(start.getTime() + input.durationMinutes * 60 * 1000);
   const reason = input.reason?.trim() ? input.reason.trim() : null;
 
@@ -308,20 +280,7 @@ export async function createBooking(
   );
 
   const changed = Boolean(replacedBooking);
-  const emailDetails: EmailContext = {
-    studentName: input.studentName,
-    advisorName,
-    categoryName: chosenCategory.name,
-    startAt: start,
-    endAt: end,
-    durationMinutes: input.durationMinutes,
-    locationName: place.name,
-    locationAddress: place.address,
-    reason,
-    manageUrl,
-  };
-
-  const reminderSendAfter = new Date(start.getTime() - 24 * 60 * 60 * 1000);
+  const reminderSendAfter = getReminderSendAfter(start, now);
   const outboxRows: (typeof emailOutbox.$inferInsert)[] = [];
 
   if (changed) {
@@ -331,17 +290,13 @@ export async function createBooking(
       buildOutboxRow({
         bookingId,
         type: "changed",
-        recipient: input.studentEmail,
-        recipientRole: "student",
-        details: emailDetails,
+        toEmail: input.studentEmail,
         sendAfter: now,
       }),
       buildOutboxRow({
         bookingId,
         type: "changed",
-        recipient: advisorEmail,
-        recipientRole: "advisor",
-        details: emailDetails,
+        toEmail: advisorEmail,
         sendAfter: now,
       }),
     );
@@ -350,22 +305,18 @@ export async function createBooking(
       buildOutboxRow({
         bookingId,
         type: "confirmation",
-        recipient: input.studentEmail,
-        recipientRole: "student",
-        details: emailDetails,
+        toEmail: input.studentEmail,
         sendAfter: now,
       }),
     );
   }
 
-  if (reminderSendAfter.getTime() > now.getTime()) {
+  if (reminderSendAfter) {
     outboxRows.push(
       buildOutboxRow({
         bookingId,
         type: "reminder",
-        recipient: input.studentEmail,
-        recipientRole: "student",
-        details: emailDetails,
+        toEmail: input.studentEmail,
         sendAfter: reminderSendAfter,
       }),
     );
@@ -476,6 +427,7 @@ export async function createBooking(
         locationName: place.name,
         locationAddress: place.address,
         manageTokenHash,
+        manageTokenEnc,
         replacesBookingId: replacedBooking?.id ?? null,
       });
 
@@ -730,35 +682,17 @@ export async function cancelBookingByToken(
         ),
       );
 
-    const emailDetails: EmailContext = {
-      studentName: row.studentName,
-      advisorName: row.advisorName,
-      categoryName: row.categoryName,
-      startAt: row.startAt,
-      endAt: row.endAt,
-      durationMinutes: row.durationMinutes,
-      locationName: row.locationName,
-      locationAddress: row.locationAddress,
-      reason: row.reason,
-      cancellationReason: trimmedReason,
-      manageUrl: buildManageUrl(token),
-    };
-
     await tx.insert(emailOutbox).values([
       buildOutboxRow({
         bookingId: row.id,
         type: "cancelled",
-        recipient: row.studentEmail,
-        recipientRole: "student",
-        details: emailDetails,
+        toEmail: row.studentEmail,
         sendAfter: now,
       }),
       buildOutboxRow({
         bookingId: row.id,
         type: "cancelled",
-        recipient: row.advisorEmail,
-        recipientRole: "advisor",
-        details: emailDetails,
+        toEmail: row.advisorEmail,
         sendAfter: now,
       }),
     ]);

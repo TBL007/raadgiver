@@ -162,7 +162,8 @@ erDiagram
         int locationId FK
         varchar locationName "snapshot"
         varchar locationAddress "snapshot"
-        char manageTokenHash UK "SHA-256, never the token"
+        char manageTokenHash UK "SHA-256, used for lookups"
+        text manageTokenEnc "AES-256-GCM, used for email links"
         varchar replacesBookingId FK "set null"
         int sequence "calendar sequence"
         datetime reminderSentAt
@@ -182,16 +183,14 @@ erDiagram
         int id PK
         varchar bookingId FK "cascade"
         enum type "confirmation | reminder | locationChanged | cancelled | changed"
-        varchar recipient "student or advisor"
-        enum status "pending | sent | failed | skipped"
+        varchar toEmail "student or advisor"
+        enum status "pending | sending | sent | failed | skipped"
         int attempts
         datetime sendAfter
+        datetime claimedAt "set by the sending worker"
         datetime sentAt
-        text lastError
-        text bodyHtml "rendered, cleared when sent"
-        text bodyText "rendered, cleared when sent"
+        text lastError "error code only"
         datetime createdAt
-        datetime updatedAt
     }
 
     auditLog {
@@ -298,8 +297,17 @@ primary key `(advisorId, slotStart)` is the database-level guarantee against
 double booking. The booking and all of its slots are written in one
 transaction; a duplicate-key error means the time was taken.
 
-`manageTokenHash` stores only the SHA-256 hash of the personal management
-token. The plain token is returned once, when the booking is created.
+`manageTokenHash` stores the SHA-256 hash of the personal management token and
+is the only value used for lookups. The plain token is returned once, when the
+booking is created.
+
+`manageTokenEnc` stores the same token encrypted with AES-256-GCM under
+`TOKEN_ENCRYPTION_KEY`, as `iv.tag.cipher` in base64url. Reminders and
+location-change emails are rendered when they are sent, long after the request
+that created the booking, so they need to be able to rebuild the link. The hash
+stays the lookup key; the encrypted value is never compared or indexed. Old rows
+without `manageTokenEnc`, and rows that fail to decrypt, produce an email
+without the link and the text «Bruk lenken i bekreftelsen din.».
 
 `sequence` starts at 0 and is used as `SEQUENCE` in calendar files. It increases
 on every change that affects the calendar entry: cancellation, a change to a new
@@ -316,30 +324,40 @@ fixed text «Endret til ny tid» when the booking was replaced. It is capped at
 ### Email outbox
 
 Email is never sent inside the request that creates a booking. `emailOutbox`
-is filled in the same transaction and delivered later by the cron endpoint.
-The unique key `(bookingId, type, recipient, sendAfter)` prevents duplicate
-messages. Student and advisor each get their own row with their own address in
-`recipient`.
+is filled in the same transaction and delivered later by
+`/api/cron/send-outbox`. The unique key
+`(bookingId, type, toEmail, sendAfter)` prevents duplicate messages. Student and
+advisor each get their own row with their own address in `toEmail`, so the same
+type can go to both recipients.
+
+No email text is stored. Subject, HTML, plain text and the `.ics` attachment are
+built at send time from the booking row by `renderEmail` in
+`src/lib/emailTemplates.ts`. This keeps personal text out of the queue and lets
+the personal link be rebuilt from `booking.manageTokenEnc`.
 
 `bookingId` is required because the outbox only handles booking emails:
 `confirmation`, `reminder`, `locationChanged`, `cancelled` and `changed`.
 Login codes are not queued. They are sent directly by the Better Auth
-`emailOTP` callback, and the queue would otherwise store the code in plain text.
+`emailOTP` callback, and the queue would otherwise store the code.
 Better Auth stores only a hash of the code in `verification`.
 
-`status` is `pending`, `sent`, `failed` or `skipped`. `skipped` is used when an
-unsent email is no longer relevant, for example a reminder for a booking the
-student cancels or changes.
+`status` is `pending`, `sending`, `sent`, `failed` or `skipped`:
 
-`bodyHtml` and `bodyText` contain the fully rendered email, because the personal
-link needs the plain management token and the token exists only when the booking
-is created or changed. This is a deliberate tradeoff: the token never appears
-anywhere else in the database, but it does live inside pending email bodies.
-Phase 4 sends the email and must set both body columns to `NULL` as soon as the
-message is sent, so the token is not kept longer than necessary.
+- `pending` is ready to send once `sendAfter` has passed.
+- `sending` means a worker claimed the row and set `claimedAt`. A claim older
+  than ten minutes is treated as abandoned and can be reclaimed.
+- `sent` has `sentAt`.
+- `failed` means five attempts failed.
+- `skipped` is used when an unsent email is no longer relevant, for example a
+  reminder for a booking the student cancels or changes.
 
-The `.ics` attachment is not stored. It is built from the booking row and its
-`sequence` when the email is sent, using the same function as
+`lastError` stores an error code, never the SMTP message, because Gmail error
+text can contain the recipient address. `attempts` counts real send attempts;
+an SMTP login or daily-limit failure puts the rows back to `pending` without
+consuming an attempt.
+
+The `.ics` attachment is not stored either. It is built from the booking row and
+its `sequence` when the email is sent, using the same function as
 `/api/bookings/:token/calendar.ics`.
 
 ### Resources
@@ -350,5 +368,6 @@ to an official source with a short Norwegian description, the publisher name
 
 ### Audit and content
 
-`auditLog` records administrative actions. `siteContent` is a key/value store
-for editable text that does not warrant its own table.
+`auditLog` records administrative and system actions. `actorUserId` is nullable
+so scheduled jobs can write an entry with no signed-in user. `siteContent` is a
+key/value store for editable text that does not warrant its own table.
