@@ -24,3 +24,21 @@ export const categoryRequestSchema = z.object({
     .nullable()
     .optional(),
 });
+
+/** Body for the admin create and edit of a shared category. */
+export const adminCategorySchema = categoryRequestSchema.extend({
+  sortOrder: z
+    .number({ error: "Sorteringen må være et tall." })
+    .int()
+    .min(0, { error: "Sorteringen kan ikke være negativ." })
+    .max(100000)
+    .optional()
+    .default(0),
+  active: z.boolean().optional().default(true),
+});
+
+/** `[id]` on the admin category endpoints. */
+export const categoryIdSchema = z.coerce
+  .number({ error: "Ugyldig id." })
+  .int()
+  .positive({ error: "Ugyldig id." });
