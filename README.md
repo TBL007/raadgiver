@@ -103,6 +103,7 @@ npm run start        # kjør produksjonsbygget
 npm run lint         # ESLint
 npm run typecheck    # TypeScript
 npm test             # node:test via tsx
+npm run test:db      # databasetester for avbestilling og endring
 npm run db:generate  # lag en migrering fra skjemaet
 npm run db:migrate   # kjør migreringer
 npm run db:seed      # legg inn utviklingsdata
@@ -134,6 +135,11 @@ scripts/          seed og server-skript
 - `/time/[token]` med personlig lenke. Eleven ser timen, laster ned en
   kalenderfil, endrer til en ny tid eller avbestiller med en valgfri årsak. Etter
   fristen vises kontaktinformasjon i stedet.
+- Endringsmodus i bestillingsskjemaet (`/?erstatter=<token>#bestill`) fyller inn
+  den gamle timen og bytter den ut i én transaksjon. Feiler den nye tiden, blir
+  den gamle timen stående.
+- Norske e-postmaler for bekreftelse, endring, avbestilling, påminnelse og
+  stedsendring, med ferdig rendret HTML og ren tekst i `emailOutbox`.
 - `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
   plassholdersider, og en lesbar liste over alle timer på `/admin/timer`.
 - Personvern og tilgjengelighet med innhold tilpasset prototypen.
@@ -149,8 +155,18 @@ scripts/          seed og server-skript
 - Bestillingslenker bruker et tilfeldig token på 32 byte. Bare SHA-256-hashen
   lagres i `booking.manageTokenHash`.
 - Bestillings-e-post sendes ikke i samme forespørsel som bestillingen. Den legges
-  i `emailOutbox` og leveres av en cron-jobb. Malene og selve cron-ruten kommer i
-  en senere fase.
+  i `emailOutbox` med ferdig rendret innhold og leveres av en cron-jobb i en
+  senere fase. Fordi den personlige lenken inneholder et token som bare finnes når
+  raden lages, ligger den i e-postteksten til meldingen er sendt. Sendingen skal
+  tømme `bodyHtml` og `bodyText` med en gang.
+- Samtidige avbestillinger låser bookingraden med `SELECT … FOR UPDATE`. Bare én
+  lykkes, og den neste får `alreadyCancelled`.
+- En endring avbestiller den gamle timen og frigjør `bookingSlot`-radene før den
+  nye timen settes inn, slik at eleven kan velge en tid som overlapper den gamle.
+- Databasetestene for avbestilling og endring krever en egen testdatabase:
+  `TEST_DATABASE_URL=mysql://…/test_booking npm run test:db`. Navnet må begynne
+  med `test`, så testene ikke kan peke på utviklingsdata. Uten variabelen hoppes
+  testene over.
 - Påloggingskoder sendes direkte fra `emailOTP`-callbacken med en delt pooled
   Nodemailer-transport, uten å vente på sendingen. De går aldri via
   `emailOutbox`, som lagrer innhold i klartekst.
