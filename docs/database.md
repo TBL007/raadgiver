@@ -338,6 +338,10 @@ anywhere else in the database, but it does live inside pending email bodies.
 Phase 4 sends the email and must set both body columns to `NULL` as soon as the
 message is sent, so the token is not kept longer than necessary.
 
+The `.ics` attachment is not stored. It is built from the booking row and its
+`sequence` when the email is sent, using the same function as
+`/api/bookings/:token/calendar.ics`.
+
 ### Resources
 
 `resourceTopic` groups curated links on `/ressurser`. `resource` stores a link

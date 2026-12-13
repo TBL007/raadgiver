@@ -1,3 +1,4 @@
+import "server-only";
 import type { EmailType } from "@/db/schema";
 import { contact, SCHOOL_NAME } from "@/lib/site";
 import { formatDateTime } from "@/lib/time";
