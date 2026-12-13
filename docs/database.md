@@ -90,6 +90,7 @@ erDiagram
         varchar phone
         varchar publicEmail
         varchar photoUrl
+        varchar feedToken UK "calendar subscription bearer token"
         boolean active
         datetime disabledAt
         datetime createdAt
@@ -115,6 +116,7 @@ erDiagram
         int id PK
         varchar name UK
         varchar address
+        varchar onlineUrl "optional video meeting link"
         boolean active
         datetime createdAt
         datetime updatedAt
@@ -129,6 +131,7 @@ erDiagram
         int locationId FK
         date validFrom
         date validTo
+        boolean active
         datetime createdAt
         datetime updatedAt
     }
@@ -137,6 +140,7 @@ erDiagram
         int id PK
         int advisorId FK
         date date
+        enum type "blocked | extra | locationOverride"
         smallint startMinute
         smallint endMinute
         int locationId FK
@@ -158,7 +162,7 @@ erDiagram
         int categoryId FK "nullable, restrict"
         varchar categoryName "snapshot"
         text reason "student's optional note"
-        enum status "booked | cancelledByStudent | cancelledByAdvisor"
+        enum status "booked | cancelledByStudent | cancelledByAdvisor | completed | noShow"
         int locationId FK
         varchar locationName "snapshot"
         varchar locationAddress "snapshot"
@@ -260,6 +264,11 @@ blocks new bookings while keeping their history.
 `publicEmail` and `photoUrl` are the values shown on public advisor cards.
 `title` carries the advisor's subject area or programme description.
 
+`feedToken` is the bearer token in the advisor's public calendar subscription
+link. It is stored in plain text because the advisor must be able to copy the
+link later. A new token invalidates the old link immediately; the old value
+simply stops matching.
+
 `description` is free text shown on the advisor card, with line breaks
 preserved. Which programmes and classes the advisor covers is stored there as
 plain text, not in separate columns and not as markdown.
@@ -274,18 +283,26 @@ topic stays readable if a category is renamed later.
 `availabilityRule` is the recurring weekly schedule. `weekday` follows ISO
 numbering (1 = Monday, 7 = Sunday) and the start/end values are minutes from
 midnight in `Europe/Oslo`, so the rules stay correct across DST changes.
-`validFrom`/`validTo` limit a rule to a date range.
+`validFrom`/`validTo` limit a rule to a date range. Inactive rules stay in the
+advisor's list but are ignored when availability is computed.
 
 `availabilityException` overrides a single Oslo calendar date:
 
-- `isAvailable = false` with no times closes the whole day.
-- `isAvailable = false` with times closes that range.
-- `isAvailable = true` adds extra availability.
+- `type = blocked` with no times closes the whole day.
+- `type = blocked` with times closes that range.
+- `type = extra` adds an extra window with its own location.
+- `type = locationOverride` moves every window that day to the given location.
+
+`isAvailable` mirrors the type for the availability calculation: false only for
+`blocked`.
 
 Free time is never stored. It is computed from the rules and exceptions, minus
 the rows in `bookingSlot`.
 
 ### Bookings and double booking
+
+`status` is `booked`, `cancelledByStudent`, `cancelledByAdvisor`, `completed`
+or `noShow`.
 
 A booking stores a snapshot of the location name and address, so old
 confirmations stay readable if the location is renamed. It also stores the

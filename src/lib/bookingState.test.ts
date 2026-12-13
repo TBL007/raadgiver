@@ -54,6 +54,11 @@ describe("resolveBookingState", () => {
     assert.equal(stateFor({ status: "cancelledByAdvisor" }), "cancelled");
   });
 
+  it("reports an advisor-marked booking as completed, also when the student did not show up", () => {
+    assert.equal(stateFor({ status: "completed" }), "completed");
+    assert.equal(stateFor({ status: "noShow" }), "completed");
+  });
+
   it("reports a replaced booking as replaced even if it is cancelled", () => {
     assert.equal(stateFor({ status: "cancelledByStudent", isReplaced: true }), "replaced");
   });

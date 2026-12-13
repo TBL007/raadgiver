@@ -44,7 +44,12 @@ async function loadRules(
       validTo: availabilityRule.validTo,
     })
     .from(availabilityRule)
-    .where(eq(availabilityRule.advisorId, advisorId));
+    .where(
+      and(
+        eq(availabilityRule.advisorId, advisorId),
+        eq(availabilityRule.active, true),
+      ),
+    );
 }
 
 async function loadExceptions(
@@ -254,7 +259,12 @@ export async function getFallbackLocationId(
   const rows = await db
     .select({ locationId: availabilityRule.locationId })
     .from(availabilityRule)
-    .where(eq(availabilityRule.advisorId, advisorId))
+    .where(
+      and(
+        eq(availabilityRule.advisorId, advisorId),
+        eq(availabilityRule.active, true),
+      ),
+    )
     .limit(1);
 
   return rows[0]?.locationId ?? null;

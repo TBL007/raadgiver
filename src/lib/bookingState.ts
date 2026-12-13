@@ -68,6 +68,10 @@ export function resolveBookingState({
     return "replaced";
   }
 
+  if (status === "completed" || status === "noShow") {
+    return "completed";
+  }
+
   if (status !== "booked") {
     return "cancelled";
   }

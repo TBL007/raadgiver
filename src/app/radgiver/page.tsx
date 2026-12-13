@@ -1,6 +1,6 @@
 import { Heading, Paragraph } from "@digdir/designsystemet-react";
 import type { Metadata } from "next";
-import { requireRole } from "@/lib/session";
+import { requireAdvisor } from "@/lib/session";
 
 export const instant = false;
 
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AdvisorPage() {
-  const session = await requireRole("advisor");
+  const session = await requireAdvisor();
 
   return (
     <>

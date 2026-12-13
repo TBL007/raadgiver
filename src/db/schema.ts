@@ -25,8 +25,18 @@ export const bookingStatusValues = [
   "booked",
   "cancelledByStudent",
   "cancelledByAdvisor",
+  "completed",
+  "noShow",
 ] as const;
 export type BookingStatus = (typeof bookingStatusValues)[number];
+
+export const availabilityExceptionTypeValues = [
+  "blocked",
+  "extra",
+  "locationOverride",
+] as const;
+export type AvailabilityExceptionType =
+  (typeof availabilityExceptionTypeValues)[number];
 
 export const emailTypeValues = [
   "confirmation",
@@ -138,6 +148,12 @@ export const advisor = mysqlTable(
     phone: varchar("phone", { length: 32 }),
     publicEmail: varchar("publicEmail", { length: 320 }),
     photoUrl: varchar("photoUrl", { length: 500 }),
+    /**
+     * Public bearer token for the advisor's calendar subscription. Stored in
+     * plain text because the advisor needs to be able to copy the link later.
+     * Regenerating the token invalidates the previous subscription link.
+     */
+    feedToken: varchar("feedToken", { length: 64 }).unique(),
     active: boolean("active").notNull().default(true),
     disabledAt: datetime("disabledAt"),
     createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
@@ -179,6 +195,8 @@ export const location = mysqlTable("location", {
   id: int("id").autoincrement().primaryKey(),
   name: varchar("name", { length: 120 }).notNull().unique(),
   address: varchar("address", { length: 255 }).notNull(),
+  /** Optional link to a video meeting for online counselling. */
+  onlineUrl: varchar("onlineUrl", { length: 500 }),
   active: boolean("active").notNull().default(true),
   createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
   updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
@@ -203,6 +221,8 @@ export const availabilityRule = mysqlTable(
       .references(() => location.id, { onDelete: "restrict" }),
     validFrom: date("validFrom", { mode: "string" }),
     validTo: date("validTo", { mode: "string" }),
+    /** Inactive rules stay in the list but are ignored by availability. */
+    active: boolean("active").notNull().default(true),
     createdAt: datetime("createdAt").notNull().$defaultFn(() => new Date()),
     updatedAt: datetime("updatedAt").notNull().$defaultFn(() => new Date()).$onUpdate(() => new Date()),
   },
@@ -227,6 +247,15 @@ export const availabilityException = mysqlTable(
       .notNull()
       .references(() => advisor.id, { onDelete: "cascade" }),
     date: date("date", { mode: "string" }).notNull(),
+    /**
+     * `blocked` closes the day or a time range, `extra` opens an extra window
+     * with its own location and `locationOverride` moves every window that day
+     * to a different location. `isAvailable` mirrors this for the availability
+     * calculation: false only for `blocked`.
+     */
+    type: mysqlEnum("type", availabilityExceptionTypeValues)
+      .notNull()
+      .default("blocked"),
     startMinute: smallint("startMinute"),
     endMinute: smallint("endMinute"),
     locationId: int("locationId").references(() => location.id, {

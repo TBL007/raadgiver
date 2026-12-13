@@ -776,6 +776,10 @@ export function bookingStatusLabel(status: string): string {
       return "Avbestilt av elev";
     case "cancelledByAdvisor":
       return "Avbestilt av rådgiver";
+    case "completed":
+      return "Gjennomført";
+    case "noShow":
+      return "Ikke møtt";
     default:
       return "Booket";
   }

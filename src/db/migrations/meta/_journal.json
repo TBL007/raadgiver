@@ -43,6 +43,13 @@
       "when": 1797185388076,
       "tag": "0005_phase4_drop_stored_email_text",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797190218184,
+      "tag": "0006_phase5_advisor_foundations",
+      "breakpoints": true
     }
   ]
 }

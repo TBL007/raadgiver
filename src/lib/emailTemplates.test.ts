@@ -124,8 +124,16 @@ describe("renderEmail", () => {
     assert.match(ics, /UID:booking-0b7c2d6e-6f4c-4c1e-9d0f-8c5f5a1f2b3c@/);
   });
 
-  it("does not attach a calendar file to reminders or location changes", () => {
+  it("attaches the updated event to a location change", () => {
+    const mail = render("locationChanged", { sequence: 2 });
+    const ics = unfold(mail.attachments[0]?.content ?? "");
+
+    assert.equal(mail.attachments.length, 1);
+    assert.match(ics, /SEQUENCE:2/);
+    assert.match(ics, /LOCATION:Hamar – Storgata 10/);
+  });
+
+  it("does not attach a calendar file to reminders", () => {
     assert.deepEqual(render("reminder").attachments, []);
-    assert.deepEqual(render("locationChanged").attachments, []);
   });
 });

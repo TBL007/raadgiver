@@ -230,6 +230,12 @@ export function computeDayIntervals(
   );
   const closures = dayExceptions.filter((exception) => !exception.isAvailable);
   const additions = dayExceptions.filter((exception) => exception.isAvailable);
+  const locationOverrides = additions.filter(
+    (exception) =>
+      exception.locationId !== null &&
+      exception.startMinute === null &&
+      exception.endMinute === null,
+  );
 
   let intervals: MinuteInterval[] = rules
     .filter((rule) => rule.weekday === weekday && isValidOnDate(rule, date))
@@ -260,6 +266,17 @@ export function computeDayIntervals(
     }
   }
 
+  // A location override moves every window for the day, including the weekly
+  // rules, before extra windows are added with their own location.
+  const override = locationOverrides.at(-1);
+
+  if (override?.locationId != null) {
+    intervals = intervals.map((interval) => ({
+      ...interval,
+      locationId: override.locationId,
+    }));
+  }
+
   for (const addition of additions) {
     if (addition.startMinute === null || addition.endMinute === null) {
       continue;
@@ -273,6 +290,26 @@ export function computeDayIntervals(
   }
 
   return normalizeIntervals(intervals);
+}
+
+/**
+ * The interval a booking fits completely inside, or null when the booking now
+ * falls outside the advisor's availability. Used by the location sync and the
+ * warning shown before an availability change leaves bookings behind.
+ */
+export function findIntervalForSlot(
+  intervals: MinuteInterval[],
+  startMinute: number,
+  durationMinutes: number,
+): MinuteInterval | null {
+  const endMinute = startMinute + durationMinutes;
+
+  return (
+    normalizeIntervals(intervals).find(
+      (interval) =>
+        startMinute >= interval.startMinute && endMinute <= interval.endMinute,
+    ) ?? null
+  );
 }
 
 /**

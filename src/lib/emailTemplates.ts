@@ -200,7 +200,8 @@ function attachmentsFor(
   if (
     type !== "confirmation" &&
     type !== "changed" &&
-    type !== "cancelled"
+    type !== "cancelled" &&
+    type !== "locationChanged"
   ) {
     return [];
   }
