@@ -508,6 +508,7 @@ export type BookingManagementView = {
   studentName: string;
   studentEmail: string;
   advisorName: string;
+  advisorTitle: string;
   advisorEmail: string;
   startAt: Date;
   endAt: Date;
@@ -540,6 +541,7 @@ export async function getBookingByToken(
       studentName: booking.studentName,
       studentEmail: booking.studentEmail,
       advisorName: user.name,
+      advisorTitle: advisor.title,
       advisorEmail: user.email,
       startAt: booking.startAt,
       endAt: booking.endAt,
@@ -547,14 +549,17 @@ export async function getBookingByToken(
       status: booking.status,
       categoryName: booking.categoryName,
       reason: booking.reason,
-      locationName: booking.locationName,
-      locationAddress: booking.locationAddress,
+      // The location is read live, not from the snapshot columns, so a
+      // location change made by an advisor shows up on the personal page.
+      locationName: location.name,
+      locationAddress: location.address,
       sequence: booking.sequence,
       cancellationReason: booking.cancelReason,
     })
     .from(booking)
     .innerJoin(advisor, eq(booking.advisorId, advisor.id))
     .innerJoin(user, eq(advisor.userId, user.id))
+    .innerJoin(location, eq(booking.locationId, location.id))
     .where(eq(booking.manageTokenHash, hashManageToken(token)))
     .limit(1);
 
