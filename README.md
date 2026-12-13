@@ -131,8 +131,9 @@ scripts/          seed og server-skript
   bekreftelsesside.
 - `/ressurser` med søk og temafilter som filtrerer i nettleseren, uten at
   adressen endres.
-- `/time/[token]` med personlig lenke. Endre og avbestill er plassholdere i denne
-  fasen.
+- `/time/[token]` med personlig lenke. Eleven ser timen, laster ned en
+  kalenderfil, endrer til en ny tid eller avbestiller med en valgfri årsak. Etter
+  fristen vises kontaktinformasjon i stedet.
 - `/logg-inn` med e-post og engangskode, `/radgiver` og `/admin` med skall og
   plassholdersider, og en lesbar liste over alle timer på `/admin/timer`.
 - Personvern og tilgjengelighet med innhold tilpasset prototypen.

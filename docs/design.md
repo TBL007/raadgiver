@@ -67,10 +67,26 @@ Tomt søk viser «Fant ingen ressurser. Prøv et annet søk.». Alle eksterne le
 
 ### Timen din (`/time/[token]`)
 
-Smal, sentrert spalte. Ved `?ny=1` vises en grønn statusbanner med
-`role="status"`. Overskriften er «Din time hos {rådgiver}», og detaljene viser
-tid, rådgiver, kategori, sted, grunn og status. Knappene for kalender, endring og
-avbestilling er deaktiverte plassholdere i denne fasen.
+Smal, sentrert spalte på maks 680 px. Overskriften er «Din time hos {rådgiver}»,
+og detaljene viser tid, lengde, rådgiver med tittel, kategori, sted og grunn.
+
+Tilstanden avgjør hva som vises:
+
+- **Kommende:** grønn banner med hvit tekst når `?ny=1`, og knappene «Legg til i
+  kalender», «Endre time» og «Avbestill time». En hjelpetekst sier at endring og
+  avbestilling er mulig frem til fristen i `CANCEL_DEADLINE_HOURS`.
+- **Låst:** nøytral melding om at fristen er passert, med telefonnummer. Bare
+  kalenderknappen er aktiv.
+- **Avbestilt:** banner med `role="status"`, ingen kalenderknapp, og lenken
+  «Bestill ny time» til `/#bestill`.
+- **Endret:** melding om at timen er flyttet og at ny lenke ligger i e-posten.
+- **Gjennomført:** melding om at timen er gjennomført, uten handlingsknapper.
+
+Avbestilling bruker Designsystemets `Dialog`, som bygger på det innebygde
+`<dialog>`-elementet med `showModal`. Dialogvinduet har fokusfelle, lukkes med
+Esc, og fokus går tilbake til knappen som åpnet det. Etter avbestilling bytter
+siden til avbestilt-tilstanden i komponenttilstand, uten omlasting og uten at
+adressen endres.
 
 ### Rådgiver og admin
 

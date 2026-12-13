@@ -1856,6 +1856,35 @@ a:hover {
   padding-block: clamp(2rem, 5vw, 4rem);
 }
 
+.manage-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.manage-page h1,
+.manage-page p {
+  margin: 0;
+}
+
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.dialog-form h2,
+.dialog-form p {
+  margin: 0;
+}
+
+.dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
 .status-banner {
   display: flex;
   align-items: center;
