@@ -139,6 +139,10 @@ export const advisor = mysqlTable(
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     title: varchar("title", { length: 120 }).notNull().default("Rådgiver"),
+    /** Public name on the advisor card. Falls back to the user name. */
+    displayName: varchar("displayName", { length: 255 }),
+    /** Order in public lists. Lower comes first. */
+    sortOrder: int("sortOrder").notNull().default(0),
     /**
      * Free text shown on the public advisor card. Line breaks are preserved in
      * the UI. Which programmes and classes the advisor covers lives here as

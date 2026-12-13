@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   advisor,
   advisorCategory,
@@ -57,7 +57,7 @@ export async function getPublicAdvisors(): Promise<PublicAdvisor[]> {
   const rows = await db
     .select({
       id: advisor.id,
-      name: user.name,
+      name: sql<string>`coalesce(${advisor.displayName}, ${user.name})`,
       title: advisor.title,
       description: advisor.description,
       phone: advisor.phone,
@@ -67,7 +67,7 @@ export async function getPublicAdvisors(): Promise<PublicAdvisor[]> {
     .from(advisor)
     .innerJoin(user, eq(advisor.userId, user.id))
     .where(eq(advisor.active, true))
-    .orderBy(asc(advisor.id));
+    .orderBy(asc(advisor.sortOrder), asc(advisor.id));
 
   return attachCategories(rows);
 }
@@ -78,7 +78,7 @@ export async function getPublicAdvisorById(
   const rows = await db
     .select({
       id: advisor.id,
-      name: user.name,
+      name: sql<string>`coalesce(${advisor.displayName}, ${user.name})`,
       title: advisor.title,
       description: advisor.description,
       phone: advisor.phone,
