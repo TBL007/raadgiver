@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { PrototypeBanner } from "@/components/PrototypeBanner";
+import { assertProductionEnv } from "@/lib/env";
 import { SCHOOL_NAME } from "@/lib/site";
 import "./globals.css";
 
@@ -35,6 +36,8 @@ export default function RootLayout({
 }: {
   children: ReactNode;
 }) {
+  assertProductionEnv();
+
   return (
     <html
       lang="nb"
