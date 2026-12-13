@@ -106,6 +106,7 @@ npm run lint         # ESLint
 npm run typecheck    # TypeScript
 npm test             # node:test via tsx
 npm run test:db      # databasetester for avbestilling og endring
+npm run test:e2e     # Playwright: røyk- og axe-tester (krever seedet database)
 npm run db:generate  # lag en migrering fra skjemaet
 npm run db:migrate   # kjør migreringer
 npm run db:seed      # legg inn utviklingsdata
@@ -183,6 +184,19 @@ scripts/          seed og server-skript
   - **Steder**: opprett og rediger felles steder. Deaktivering blokkeres når et
     sted fortsatt brukes, og endringer synkroniseres til fremtidige timer.
 - Personvern og tilgjengelighet med innhold tilpasset prototypen.
+- Adminområdet `/admin/*` med egen meny og oversiktstellinger:
+  - **Timer**: alle bestillinger med søk, rådgiver-, kategori-, status- og
+    periodefilter, sortering, avbestilling, statusmerking, permanent sletting
+    med skrivebekreftelse og CSV-eksport (inneholder personopplysninger).
+  - **Rådgivere**: opprett, rediger, endre innloggingsadresse, deaktivere eller
+    aktivere (med valg om å beholde eller avbestille fremtidige timer) og
+    sortere med opp/ned-knapper.
+  - **Kategorier og steder**: full redigering av felles data, med beskyttelse
+    mot å slette eller deaktivere noe som er i bruk.
+  - **Ressurser**: temaer og lenker med samme validering som den offentlige
+    siden, og umiddelbar oppdatering av `/ressurser`.
+  - **Innhold**: rediger forsidetekstene, med innebygde standardtekster.
+  - **Logg**: lesbar revisjonslogg med filter på handling og dato.
 
 ## Tekniske notater
 

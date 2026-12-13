@@ -264,6 +264,10 @@ blocks new bookings while keeping their history.
 `publicEmail` and `photoUrl` are the values shown on public advisor cards.
 `title` carries the advisor's subject area or programme description.
 
+`displayName` is the public name on the card and falls back to the user's name
+when empty. `sortOrder` decides the order in public lists; the admin area swaps
+two neighbours when an advisor is moved up or down.
+
 `feedToken` is the bearer token in the advisor's public calendar subscription
 link. It is stored in plain text because the advisor must be able to copy the
 link later. A new token invalidates the old link immediately; the old value

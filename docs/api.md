@@ -402,6 +402,39 @@ eller et unntak kan ikke deaktiveres (`409 { "error": "inUse" }`). Etter en
 endring oppdateres fremtidige bookinger som får nytt sted, med økt `sequence` og
 én `locationChanged`-e-post hver.
 
+## Administratorruter
+
+Alle `/api/admin/*`-rutene krever innlogget administrator. Manglende sesjon gir
+`401`, andre roller `403`, og alle endringer skriver til `auditLog`.
+
+- `GET /api/admin/bookings?from=&to=&offset=` lister alles timer med
+  rådgiver, samme deling og standardperiode som rådgiverlisten.
+- `DELETE /api/admin/bookings/:id` sletter permanent, men bare avbestilte,
+  gjennomførte, ikke-møtte eller allerede avsluttede timer. Slots og e-postkø
+  følger med, og loggraden inneholder ikke elevens opplysninger.
+- `POST /api/admin/bookings/:id/cancel` og `.../status` gjenbruker logikken fra
+  rådgiverområdet, med e-post og samme transaksjonsregler.
+- `GET/POST /api/admin/advisors`, `PATCH /api/admin/advisors/:id` for profil og
+  navn, `PATCH .../:id/email` for innloggingsadressen (bekreftes eget steg),
+  `POST .../:id/disable`, `.../enable` og `.../move` (`{ "direction": "up" |
+  "down" }`). Deaktivering beholder alle data, blokkerer nye timer, og svarer
+  `409` med antall fremtidige timer til administratoren velger
+  `{ "affectedAction": "keep" | "cancel" }`. En administrator kan ikke
+  deaktivere seg selv, og minst én administrator må alltid finnes.
+- `GET/POST /api/admin/categories` og `PATCH/DELETE .../:id` med navn,
+  beskrivelse, sortering og aktiv. En kategori som har vært brukt kan ikke
+  slettes, bare deaktiveres.
+- `GET/POST /api/admin/resource-topics`, `PATCH/DELETE .../:id`, og tilsvarende
+  for `/api/admin/resources`. Et tema med ressurser kan ikke slettes. Endringer
+  kaller `revalidatePath("/ressurser")`, så den offentlige siden viser dem med en
+  gang.
+- `GET/PUT /api/admin/site-content` lagrer de tre forsidetekstene. Tom verdi
+  fjerner raden og bruker den innebygde standardteksten. `revalidatePath("/")`
+  oppdaterer forsiden.
+- `/api/locations` og `/api/locations/:id` er åpne for både rådgiver og
+  administrator. Et sted som brukes av en aktiv regel eller et unntak kan ikke
+  deaktiveres.
+
 ## Autentisering
 
 ### `/api/auth/[...all]`
