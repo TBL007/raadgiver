@@ -4,6 +4,7 @@ import {
   computeAvailability,
   computeDayIntervals,
   findAvailableSlot,
+  findIntervalForSlot,
   generateSlotsForDay,
   toDateOptions,
   type AvailabilityExceptionInput,
@@ -318,5 +319,45 @@ describe("slot generation", () => {
       now,
     );
     assert.equal(rejected, null);
+  });
+});
+
+describe("booking impact of an availability change", () => {
+  it("keeps a booking that still fits inside the weekly rule", () => {
+    const intervals = computeDayIntervals(monday, [rule()], []);
+
+    assert.ok(findIntervalForSlot(intervals, 9 * 60 + 30, 30));
+  });
+
+  it("reports a booking as affected when a closure covers its start", () => {
+    const intervals = computeDayIntervals(
+      monday,
+      [rule()],
+      [exception({ startMinute: 10 * 60, endMinute: 11 * 60 })],
+    );
+
+    assert.equal(findIntervalForSlot(intervals, 10 * 60, 30), null);
+  });
+
+  it("reports a booking as affected when the remaining window is too short", () => {
+    const intervals = computeDayIntervals(
+      monday,
+      [rule({ startMinute: 9 * 60, endMinute: 10 * 60 })],
+      [],
+    );
+
+    assert.equal(findIntervalForSlot(intervals, 9 * 60 + 30, 45), null);
+  });
+
+  it("keeps the booking when only the location is overridden", () => {
+    const intervals = computeDayIntervals(
+      monday,
+      [rule()],
+      [exception({ locationId: 2, isAvailable: true })],
+    );
+    const interval = findIntervalForSlot(intervals, 9 * 60, 30);
+
+    assert.ok(interval);
+    assert.equal(interval.locationId, 2);
   });
 });

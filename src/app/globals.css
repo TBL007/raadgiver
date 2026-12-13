@@ -2341,6 +2341,147 @@ a:hover {
   }
 }
 
+/* Availability editor */
+.availability-section {
+  display: grid;
+  gap: 1rem;
+  margin-top: clamp(2rem, 5vw, 3rem);
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--brand-gray-light);
+}
+
+.availability-form {
+  display: grid;
+  gap: 1rem;
+  max-width: 62rem;
+  padding: 1.25rem;
+  border: 1px solid var(--brand-gray-light);
+  border-radius: var(--brand-radius-card);
+  background: var(--brand-surface);
+}
+
+.availability-form__grid {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 48rem) {
+  .availability-form__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+  }
+}
+
+.availability-groups {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.availability-group h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--ds-font-size-3);
+}
+
+.availability-group ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.availability-group li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--brand-gray-light);
+  border-radius: var(--brand-radius-card);
+  background: var(--brand-surface);
+}
+
+.availability-item__text {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.availability-item__text span {
+  color: var(--brand-gray-dark);
+  font-size: var(--ds-font-size-2);
+}
+
+.preview-grid {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .preview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .preview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.preview-day {
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--brand-gray-light);
+  border-radius: var(--brand-radius-card);
+  background: var(--brand-surface);
+}
+
+.preview-day h3 {
+  margin: 0 0 0.25rem;
+  font-size: var(--ds-font-size-2);
+}
+
+.preview-day__count {
+  margin: 0 0 0.5rem;
+  color: var(--brand-gray-dark);
+  font-size: var(--ds-font-size-1);
+  font-weight: 700;
+}
+
+.preview-day ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.dialog-icon {
+  color: var(--brand-warning);
+}
+
+.affected-list {
+  display: grid;
+  gap: 0.6rem;
+  max-height: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.affected-list li {
+  display: grid;
+  gap: 0.1rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--brand-gray-light);
+  border-radius: var(--brand-radius-card);
+  background: var(--brand-surface-muted);
+}
+
+.affected-list span {
+  color: var(--brand-gray-dark);
+  font-size: var(--ds-font-size-2);
+}
+
 /* Resource page extras */
 .step-card__link {
   margin-top: auto;

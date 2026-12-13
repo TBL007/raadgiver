@@ -166,9 +166,76 @@ type BookingLockRow = {
   reminderSentAt: Date | null;
 };
 
+export type AdvisorTransaction = Parameters<
+  Parameters<typeof db.transaction>[0]
+>[0];
+
+/** Frees the slots, queues the emails and records the audit entry. */
+async function cancelLockedBooking(
+  tx: AdvisorTransaction,
+  row: BookingLockRow,
+  actorUserId: string,
+  reason: string | null,
+  now: Date,
+  auditAction: string,
+): Promise<void> {
+  await tx
+    .update(booking)
+    .set({
+      status: "cancelledByAdvisor",
+      cancelledAt: now,
+      cancelReason: reason,
+      sequence: sql`${booking.sequence} + 1`,
+    })
+    .where(eq(booking.id, row.id));
+
+  await tx.delete(bookingSlot).where(eq(bookingSlot.bookingId, row.id));
+
+  await tx
+    .update(emailOutbox)
+    .set({ status: "skipped" })
+    .where(
+      and(
+        eq(emailOutbox.bookingId, row.id),
+        eq(emailOutbox.type, "reminder"),
+        eq(emailOutbox.status, "pending"),
+      ),
+    );
+
+  await enqueueEmail(
+    {
+      bookingId: row.id,
+      type: "cancelled",
+      toEmail: row.studentEmail,
+      sendAfter: now,
+    },
+    tx,
+  );
+  await enqueueEmail(
+    {
+      bookingId: row.id,
+      type: "cancelled",
+      toEmail: row.advisorEmail,
+      sendAfter: now,
+    },
+    tx,
+  );
+
+  await writeAuditLog(
+    {
+      actorUserId,
+      action: auditAction,
+      entityType: "booking",
+      entityId: row.id,
+      metadata: { reason },
+    },
+    tx,
+  );
+}
+
 /** Locks one booking that belongs to the advisor, or reports it missing. */
 async function lockAdvisorBooking(
-  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  tx: AdvisorTransaction,
   advisorId: number,
   bookingId: string,
 ): Promise<BookingLockRow> {
@@ -242,57 +309,13 @@ export async function cancelAdvisorBooking(options: {
       );
     }
 
-    await tx
-      .update(booking)
-      .set({
-        status: "cancelledByAdvisor",
-        cancelledAt: now,
-        cancelReason: reason,
-        sequence: sql`${booking.sequence} + 1`,
-      })
-      .where(eq(booking.id, row.id));
-
-    await tx.delete(bookingSlot).where(eq(bookingSlot.bookingId, row.id));
-
-    await tx
-      .update(emailOutbox)
-      .set({ status: "skipped" })
-      .where(
-        and(
-          eq(emailOutbox.bookingId, row.id),
-          eq(emailOutbox.type, "reminder"),
-          eq(emailOutbox.status, "pending"),
-        ),
-      );
-
-    await enqueueEmail(
-      {
-        bookingId: row.id,
-        type: "cancelled",
-        toEmail: row.studentEmail,
-        sendAfter: now,
-      },
+    await cancelLockedBooking(
       tx,
-    );
-    await enqueueEmail(
-      {
-        bookingId: row.id,
-        type: "cancelled",
-        toEmail: row.advisorEmail,
-        sendAfter: now,
-      },
-      tx,
-    );
-
-    await writeAuditLog(
-      {
-        actorUserId: options.actorUserId,
-        action: "booking.cancelledByAdvisor",
-        entityType: "booking",
-        entityId: row.id,
-        metadata: { reason },
-      },
-      tx,
+      row,
+      options.actorUserId,
+      reason,
+      now,
+      "booking.cancelledByAdvisor",
     );
 
     return { bookingId: row.id, status: "cancelledByAdvisor", cancelled: true };
@@ -303,6 +326,45 @@ export async function cancelAdvisorBooking(options: {
   }
 
   return result;
+}
+
+/**
+ * Cancels the bookings a changed availability rule or exception no longer
+ * covers. Runs inside the caller's transaction so the rule change and the
+ * cancellations commit or roll back together. The caller triggers the outbox
+ * after the commit.
+ */
+export async function cancelBookingsInTransaction(
+  tx: AdvisorTransaction,
+  options: {
+    advisorId: number;
+    bookingIds: string[];
+    actorUserId: string;
+    reason: string;
+    now: Date;
+  },
+): Promise<number> {
+  let cancelled = 0;
+
+  for (const bookingId of options.bookingIds) {
+    const row = await lockAdvisorBooking(tx, options.advisorId, bookingId);
+
+    if (row.status !== "booked") {
+      continue;
+    }
+
+    await cancelLockedBooking(
+      tx,
+      row,
+      options.actorUserId,
+      options.reason,
+      options.now,
+      "booking.cancelledForAvailability",
+    );
+    cancelled += 1;
+  }
+
+  return cancelled;
 }
 
 export type AdvisorReminderResult = {
