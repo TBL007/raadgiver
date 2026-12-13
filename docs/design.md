@@ -22,6 +22,26 @@ Hvit tekst på `#009d4f` gir bare omtrent 3,5:1 kontrast og oppfyller ikke WCAG 
 for vanlig tekst. Derfor bruker fylte flater `#005850`. Lenker er `#005850` på
 hvit bakgrunn.
 
+### Kontrastmål
+
+Regnet mot WCAG 2.1: AA krever 4,5:1 for vanlig tekst, 3:1 for stor tekst og
+grafiske elementer.
+
+| Kombinasjon | Kontrast | Vurdering |
+| --- | --- | --- |
+| `#005850` på hvit | 8,36:1 | AA og AAA |
+| Hvit på `#005850` | 8,36:1 | AA og AAA |
+| `#00392f` på hvit | 12,91:1 | AAA |
+| `#009d4f` på hvit | 3,54:1 | Bare stor tekst og grafikk |
+| Hvit på `#009d4f` | 3,54:1 | Bare stor tekst og grafikk |
+| `#3d4543` på hvit | 9,86:1 | AAA |
+| `#6f7271` på hvit | 4,86:1 | AA for vanlig tekst |
+| `#cfd2d3` på hvit | 1,52:1 | Bare dekorative kanter |
+| `#b42318` på `#fef0ef` | 5,92:1 | AA |
+| `#8a5a00` på `#fff7e5` | 5,56:1 | AA |
+| `#0055b8` på `#e5f1f8` | 6,11:1 | AA |
+| `#045031` på `#eef7f1` | 8,74:1 | AAA |
+
 ## Typografi
 
 - Brødtekst: Roboto.
@@ -35,6 +55,21 @@ Kuttet hjørne er et kjennetegn fra profilen. Det brukes bare på hero, den
 sosialpedagogiske boksen og boksen «Ledige tider». Det skal aldri ligge på et
 element som kan få tastaturfokus, fordi den klipte kanten gjør fokusringen
 vanskelig å se.
+
+## Logo
+
+- Filene ligger i `public/brand/` (`hamar-katedralskole.svg` og `.png`).
+- Bare `src/components/BrandLogo.tsx` refererer til dem.
+- Alt-teksten er alltid «Hamar katedralskole».
+- Logoen brukes som den er: ikke ny farge, ikke beskjæring, og ikke oppå et
+  urolig bilde.
+
+## Ikoner
+
+Ikonpakken er `iconoir-react`, med rene linjeikoner i samme stil. De markerer
+handlinger (blyant, søppelbøtte, kalender), status (klokke, avkryssing, kryss)
+og navigasjon (piler, meny). Ikoner er `aria-hidden` når teksten ved siden av
+sier det samme, og får `aria-label` bare når de står alene i en knapp.
 
 ## Struktur per side
 

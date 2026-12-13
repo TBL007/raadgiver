@@ -318,6 +318,22 @@ En administrator får ikke rådgivertilgang automatisk. Alle svarene har
 
 Alle endringer skriver en rad i `auditLog` med `actorUserId` fra sesjonen.
 
+| Metode | Rute | Tilgang | Formål |
+| --- | --- | --- | --- |
+| GET | `/api/advisor/bookings` | rådgiver | Egne timer i et tidsrom, delt i sider |
+| POST | `/api/advisor/bookings/[id]/cancel` | rådgiver | Avbestill egen time |
+| POST | `/api/advisor/bookings/[id]/remind` | rådgiver | Send ekstra påminnelse |
+| POST | `/api/advisor/bookings/[id]/status` | rådgiver | Marker gjennomført eller ikke møtt |
+| GET | `/api/advisor/bookings.ics` | rådgiver | Last ned egen kalender |
+| GET | `/api/advisor/feed/[token]/calendar.ics` | offentlig med token | Abonnementskalender |
+| POST | `/api/advisor/feed/regenerate` | rådgiver | Lag nytt abonnementstoken |
+| GET, POST | `/api/advisor/availability-rules` | rådgiver | List og lag faste tider |
+| PATCH, DELETE | `/api/advisor/availability-rules/[id]` | rådgiver | Endre eller slett fast tid |
+| GET, POST | `/api/advisor/availability-exceptions` | rådgiver | List og lag unntak |
+| PATCH, DELETE | `/api/advisor/availability-exceptions/[id]` | rådgiver | Endre eller slett unntak |
+| GET | `/api/advisor/availability-preview` | rådgiver | Ledige vinduer neste dager |
+| GET, PUT | `/api/advisor/categories` | rådgiver | Se og velge kategorier |
+
 ### `GET /api/advisor/bookings?from=&to=&offset=`
 
 Rådgiverens egne timer i et tidsrom, sortert på starttid. `from` og `to` er
@@ -406,6 +422,26 @@ endring oppdateres fremtidige bookinger som får nytt sted, med økt `sequence` 
 
 Alle `/api/admin/*`-rutene krever innlogget administrator. Manglende sesjon gir
 `401`, andre roller `403`, og alle endringer skriver til `auditLog`.
+
+| Metode | Rute | Formål |
+| --- | --- | --- |
+| GET | `/api/admin/bookings` | Alle timer, delt i sider |
+| DELETE | `/api/admin/bookings/[id]` | Permanent sletting av avsluttet time |
+| POST | `/api/admin/bookings/[id]/cancel` | Avbestill |
+| POST | `/api/admin/bookings/[id]/status` | Marker gjennomført eller ikke møtt |
+| GET, POST | `/api/admin/advisors` | List og opprett rådgivere |
+| PATCH | `/api/admin/advisors/[id]` | Rediger profil og navn |
+| PATCH | `/api/admin/advisors/[id]/email` | Endre innloggingsadresse |
+| POST | `/api/admin/advisors/[id]/disable` | Deaktiver |
+| POST | `/api/admin/advisors/[id]/enable` | Aktiver |
+| POST | `/api/admin/advisors/[id]/move` | Flytt opp eller ned |
+| GET, POST | `/api/admin/categories` | List og opprett kategorier |
+| PATCH, DELETE | `/api/admin/categories/[id]` | Endre eller slett kategori |
+| GET, POST | `/api/admin/resource-topics` | List og opprett ressurstemaer |
+| PATCH, DELETE | `/api/admin/resource-topics/[id]` | Endre eller slett tema |
+| GET, POST | `/api/admin/resources` | List og opprett ressurser |
+| PATCH, DELETE | `/api/admin/resources/[id]` | Endre eller slett ressurs |
+| GET, PUT | `/api/admin/site-content` | Les og lagre forsidetekster |
 
 - `GET /api/admin/bookings?from=&to=&offset=` lister alles timer med
   rådgiver, samme deling og standardperiode som rådgiverlisten.

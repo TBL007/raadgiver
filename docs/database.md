@@ -86,6 +86,8 @@ erDiagram
         int id PK
         varchar userId FK "unique, cascade"
         varchar title
+        varchar displayName "public name, falls back to user.name"
+        int sortOrder "order in public lists"
         text description "programmes and classes, plain text"
         varchar phone
         varchar publicEmail

@@ -14,7 +14,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx scripts/seed.ts",
     "admin:create": "tsx scripts/createAdmin.ts",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "docs:check-schema": "tsx scripts/checkSchemaDocs.ts"
   },
   "dependencies": {
     "@digdir/designsystemet-css": "^1.25.0",
