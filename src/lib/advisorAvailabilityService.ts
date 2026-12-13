@@ -22,6 +22,7 @@ import {
 import { writeAuditLog } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { triggerOutbox } from "@/lib/outbox";
+import { reconcileBookingLocations } from "@/lib/locationSync";
 import {
   getOsloParts,
   osloDateTimeToUtc,
@@ -473,6 +474,8 @@ export async function createAvailabilityRule(
     triggerOutbox();
   }
 
+  await reconcileBookingLocations(options.advisorId);
+
   if (!created) {
     throw new AvailabilityError("notFound", "The rule was not created.");
   }
@@ -538,6 +541,8 @@ export async function updateAvailabilityRule(
     triggerOutbox();
   }
 
+  await reconcileBookingLocations(options.advisorId);
+
   if (!updated) {
     throw new AvailabilityError("notFound", "The rule was not found.");
   }
@@ -588,6 +593,8 @@ export async function deleteAvailabilityRule(
   if (emailQueued) {
     triggerOutbox();
   }
+
+  await reconcileBookingLocations(options.advisorId);
 }
 
 export type ExceptionWriteInput = {
@@ -652,6 +659,8 @@ export async function createAvailabilityException(
   if (emailQueued) {
     triggerOutbox();
   }
+
+  await reconcileBookingLocations(options.advisorId);
 
   if (!created) {
     throw new AvailabilityError("notFound", "The exception was not created.");
@@ -730,6 +739,8 @@ export async function updateAvailabilityException(
     triggerOutbox();
   }
 
+  await reconcileBookingLocations(options.advisorId);
+
   if (!updated) {
     throw new AvailabilityError("notFound", "The exception was not found.");
   }
@@ -780,6 +791,8 @@ export async function deleteAvailabilityException(
   if (emailQueued) {
     triggerOutbox();
   }
+
+  await reconcileBookingLocations(options.advisorId);
 }
 
 export type AvailabilityPreviewDay = {

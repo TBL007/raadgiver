@@ -1,5 +1,6 @@
 import { AvailabilityError, AvailabilityImpactError } from "@/lib/advisorAvailabilityService";
 import { AdvisorCategoryError } from "@/lib/advisorCategoryService";
+import { LocationError } from "@/lib/locationService";
 
 export const advisorResponseHeaders = {
   "Cache-Control": "no-store",
@@ -70,6 +71,37 @@ export function categoryErrorResponse(error: unknown): Response {
   }
 
   console.error("Category change failed", error);
+
+  return Response.json(
+    { error: "internalError" },
+    { status: 500, headers: advisorResponseHeaders },
+  );
+}
+
+/** Maps location service errors to API responses. */
+export function locationErrorResponse(error: unknown): Response {
+  if (error instanceof LocationError) {
+    const status =
+      error.code === "notFound"
+        ? 404
+        : error.code === "duplicate"
+          ? 409
+          : error.code === "inUse"
+            ? 409
+            : 400;
+
+    return Response.json(
+      {
+        error: error.code,
+        ...(error.usageCount !== undefined
+          ? { usageCount: error.usageCount }
+          : {}),
+      },
+      { status, headers: advisorResponseHeaders },
+    );
+  }
+
+  console.error("Location change failed", error);
 
   return Response.json(
     { error: "internalError" },
