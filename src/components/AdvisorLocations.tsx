@@ -267,6 +267,9 @@ export function AdvisorLocations({
                   <span>{location.address}</span>
                   <span>
                     {location.active ? "Aktiv" : "Inaktiv"}
+                  {location.usageCount !== undefined
+                    ? ` · ${location.usageCount} aktive regler eller unntak`
+                    : ""}
                     {location.onlineUrl ? " · Har videolenke" : ""}
                   </span>
                 </div>

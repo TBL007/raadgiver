@@ -28,6 +28,42 @@ export async function listLocations(): Promise<LocationRecord[]> {
   return db.select(locationColumns).from(location).orderBy(asc(location.name));
 }
 
+/**
+ * Every location with how many active rules and exceptions use it, for the
+ * admin list. The same count guards deactivation.
+ */
+export async function listLocationsWithUsage(): Promise<LocationRecord[]> {
+  const [rows, ruleRows, exceptionRows] = await Promise.all([
+    listLocations(),
+    db
+      .select({ locationId: availabilityRule.locationId })
+      .from(availabilityRule)
+      .where(eq(availabilityRule.active, true)),
+    db
+      .select({ locationId: availabilityException.locationId })
+      .from(availabilityException)
+      .where(
+        or(
+          eq(availabilityException.type, "extra"),
+          eq(availabilityException.type, "locationOverride"),
+        ),
+      ),
+  ]);
+
+  const usage = new Map<number, number>();
+
+  for (const row of [...ruleRows, ...exceptionRows]) {
+    if (row.locationId !== null) {
+      usage.set(row.locationId, (usage.get(row.locationId) ?? 0) + 1);
+    }
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    usageCount: usage.get(row.id) ?? 0,
+  }));
+}
+
 /** Locations that may be chosen for new availability or bookings. */
 export async function listActiveLocations(): Promise<LocationRecord[]> {
   return db

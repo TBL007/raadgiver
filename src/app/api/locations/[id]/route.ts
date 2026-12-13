@@ -4,7 +4,7 @@ import {
   locationErrorResponse,
   validationResponse,
 } from "@/lib/advisorApiResponse";
-import { advisorAuthError, requireAdvisorRequest } from "@/lib/advisorAuth";
+import { requireStaffRequest, staffAuthError } from "@/lib/staffAuth";
 import { updateLocation } from "@/lib/locationService";
 import { locationIdSchema, locationUpdateSchema } from "@/lib/locationValidation";
 import { reconcileLocationForAllAdvisors } from "@/lib/locationSync";
@@ -22,10 +22,10 @@ type RouteContext = {
 export async function PATCH(request: Request, context: RouteContext) {
   await connection();
 
-  const auth = await requireAdvisorRequest();
+  const auth = await requireStaffRequest();
 
   if (!auth.ok) {
-    return advisorAuthError(auth);
+    return staffAuthError(auth);
   }
 
   const parsedId = locationIdSchema.safeParse((await context.params).id);

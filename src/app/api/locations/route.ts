@@ -4,7 +4,7 @@ import {
   locationErrorResponse,
   validationResponse,
 } from "@/lib/advisorApiResponse";
-import { advisorAuthError, requireAdvisorRequest } from "@/lib/advisorAuth";
+import { requireStaffRequest, staffAuthError } from "@/lib/staffAuth";
 import { createLocation, listLocations } from "@/lib/locationService";
 import { locationRequestSchema } from "@/lib/locationValidation";
 
@@ -13,10 +13,10 @@ const headers = advisorResponseHeaders;
 export async function GET() {
   await connection();
 
-  const auth = await requireAdvisorRequest();
+  const auth = await requireStaffRequest();
 
   if (!auth.ok) {
-    return advisorAuthError(auth);
+    return staffAuthError(auth);
   }
 
   const locations = await listLocations();
@@ -27,10 +27,10 @@ export async function GET() {
 export async function POST(request: Request) {
   await connection();
 
-  const auth = await requireAdvisorRequest();
+  const auth = await requireStaffRequest();
 
   if (!auth.ok) {
-    return advisorAuthError(auth);
+    return staffAuthError(auth);
   }
 
   let body: unknown;
