@@ -4,6 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import * as schema from "@/db/schema";
+import { seedBookings } from "./seedBookings";
 
 // The seed script runs outside Next.js, so load local env values explicitly.
 for (const file of [".env.local", ".env"]) {
@@ -38,6 +39,12 @@ const pool = mysql.createPool({
 
 const db = drizzle(pool, { schema, mode: "default" });
 
+/**
+ * Login accounts. These use placeholder addresses on purpose: login codes are
+ * sent to `user.email`, so real staff addresses must never be used here. The
+ * real addresses from the school's page are only stored as `publicEmail`,
+ * which is display only.
+ */
 const seedUsers = [
   {
     id: "seed-admin",
@@ -46,65 +53,272 @@ const seedUsers = [
     role: "admin" as const,
   },
   {
-    id: "seed-advisor-ola",
-    name: "Ola Nordmann",
-    email: "advisor1@example.test",
+    id: "seed-advisor-thomas",
+    name: "Thomas Borthne-Skattum",
+    email: "thomas@example.test",
     role: "advisor" as const,
   },
   {
-    id: "seed-advisor-kari",
-    name: "Kari Nordmann",
-    email: "advisor2@example.test",
+    id: "seed-advisor-liv",
+    name: "Liv Brox Nyvold",
+    email: "liv@example.test",
+    role: "advisor" as const,
+  },
+  {
+    id: "seed-advisor-marit",
+    name: "Marit Engdal",
+    email: "marit@example.test",
+    role: "advisor" as const,
+  },
+  {
+    id: "seed-advisor-margrethe",
+    name: "Margrethe Nilsen",
+    email: "margrethe@example.test",
+    role: "advisor" as const,
+  },
+  {
+    id: "seed-advisor-guro",
+    name: "Guro Leifson",
+    email: "guro@example.test",
     role: "advisor" as const,
   },
 ];
 
+/**
+ * Advisors as listed on the school's current page. The description holds the
+ * programs and classes as plain text with line breaks.
+ */
 const seedAdvisors = [
   {
-    userId: "seed-advisor-ola",
-    title: "Rådgiver for studiespørsmål",
-    description:
-      "Ansvar for studiespesialisering.\nKlasser: 2STA, 2STB og 3STA.",
-    phone: "61234567",
-    publicEmail: "advisor1@example.test",
+    userId: "seed-advisor-thomas",
+    title: "Utdannings- og yrkesrådgiver",
+    description: [
+      "Rådgiver for elever på:",
+      "Elektro",
+      "Informasjonsteknologi vg2",
+      "Teknologi- og industrifag",
+      "Salg, service og reiseliv vg2",
+      "",
+      "Klassene er: 1ELA-C, 2DELA+B, 3DATA+B, 2INF, 1TIA-C, 2KJTA+B, 2PINA+B, 2SALA+B",
+    ].join("\n"),
+    phone: "90119941",
+    publicEmail: "thmbor@innlandetfylke.no",
   },
   {
-    userId: "seed-advisor-kari",
-    title: "Rådgiver for karriere og praksis",
-    description:
-      "Ansvar for yrkesfag og praksis.\nKlasser: 1TIP, 2TIP og 3TIP.",
-    phone: "61234568",
-    publicEmail: "advisor2@example.test",
+    userId: "seed-advisor-liv",
+    title: "Utdannings- og yrkesrådgiver",
+    description: [
+      "Rådgiver for elever på:",
+      "Kunst, design og arkitektur",
+      "Medier og kommunikasjon",
+      "Medieproduksjon vg2",
+      "STS",
+      "",
+      "Klassene er: 1ME, 3MOK, 1KDA+B, 2KDA, 2MED, 1STS",
+    ].join("\n"),
+    phone: "99024880",
+    publicEmail: "livnyv@innlandetfylke.no",
+  },
+  {
+    userId: "seed-advisor-marit",
+    title: "Utdannings- og yrkesrådgiver",
+    description: [
+      "Rådgiver for elever på:",
+      "Studiespesialisering",
+      "Medier og kommunikasjon",
+      "Informasjonsteknologi og medieproduksjon",
+      "",
+      "Klassene er: 1STD-F, 2STE-H, 3STD-F, 2MOK, 1IMC (med støtte fra koordinator)",
+    ].join("\n"),
+    phone: "90798281",
+    publicEmail: "mateng@innlandetfylke.no",
+  },
+  {
+    userId: "seed-advisor-margrethe",
+    title: "Utdannings- og yrkesrådgiver",
+    description: [
+      "Rådgiver for elever på:",
+      "Studiespesialiserende",
+      "Salg, service og reiseliv",
+      "",
+      "Klassene er: 1STA-C, 2STA-D, 3STA-C, 1SRA+B",
+    ].join("\n"),
+    phone: "48480901",
+    publicEmail: "magnil@innlandetfylke.no",
+  },
+  {
+    userId: "seed-advisor-guro",
+    title: "Utdannings- og yrkesrådgiver",
+    description: [
+      "Rådgiver for elever på:",
+      "Frisør, blomster, interiør og eksponeringsdesign",
+      "Søm og tekstilhåndverk med studiekompetanse",
+      "Informasjonsteknologi og medieproduksjon",
+      "Kunst, design og arkitektur",
+      "",
+      "Klassene er: 1FDA-C, 2FRI, 2IED, 3INT, 1DTA, 2SØT, 3SØT, 3KDA, 1IMA+B",
+    ].join("\n"),
+    phone: "48864063",
+    publicEmail: "gurlei@innlandetfylke.no",
   },
 ];
 
+/** Categories follow what the counselling offer on the current page lists. */
 const seedCategories = [
   {
-    name: "Studieveiledning",
-    description: "Spørsmål om studievalg, opptak og studiehverdagen.",
+    name: "Valg av yrke og utdanning",
+    description: "Veiledning i valg av yrke og utdanning, også i utlandet.",
     sortOrder: 10,
   },
   {
-    name: "Karriereveiledning",
-    description: "Hjelp med jobbsøking, CV og videre karrierevalg.",
+    name: "Frister, krav og finansiering",
+    description: "Informasjon om frister, opptakskrav og finansiering.",
     sortOrder: 20,
   },
   {
-    name: "Praksis og utplassering",
-    description: "Spørsmål om praksisplass og utplassering i bedrift.",
+    name: "Yrker og arbeidsmarked",
+    description: "Informasjon om yrker og arbeidsmarkedet.",
     sortOrder: 30,
+  },
+  {
+    name: "Jobbsøking",
+    description: "Veiledning i å søke jobb.",
+    sortOrder: 40,
+  },
+  {
+    name: "Informasjon og veiledningsverktøy",
+    description: "Hjelp til å finne informasjon og bruke veiledningsverktøy.",
+    sortOrder: 50,
   },
 ];
 
+const schoolLocationName = "Hamar katedralskole – Ringgata 235";
+const onlineLocationName = "Digitalt møte (Teams)";
+
 const seedLocations = [
   {
-    name: "Hamar – Storgata 10",
-    address: "Storgata 10, 2317 Hamar",
+    name: schoolLocationName,
+    address: "Ringgata 235, 2315 Hamar",
   },
   {
-    name: "Lillehammer – Kirkegata 5",
-    address: "Kirkegata 5, 2609 Lillehammer",
+    name: onlineLocationName,
+    address: "Digitalt, lenke sendes på e-post",
   },
+];
+
+/**
+ * Weekly rules. The school's page does not publish counselling hours, so these
+ * windows are placeholders that make the booking flow testable. Each advisor
+ * has two or three windows on different weekdays, at both locations, and at
+ * least one advisor has two windows on the same day (morning and afternoon).
+ */
+const seedRules = [
+  {
+    userId: "seed-advisor-thomas",
+    weekday: 1,
+    startMinute: 9 * 60,
+    endMinute: 12 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-thomas",
+    weekday: 1,
+    startMinute: 13 * 60,
+    endMinute: 15 * 60,
+    locationName: onlineLocationName,
+  },
+  {
+    userId: "seed-advisor-thomas",
+    weekday: 3,
+    startMinute: 9 * 60,
+    endMinute: 15 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-liv",
+    weekday: 2,
+    startMinute: 10 * 60,
+    endMinute: 16 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-liv",
+    weekday: 4,
+    startMinute: 10 * 60,
+    endMinute: 14 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-liv",
+    weekday: 4,
+    startMinute: 14 * 60 + 30,
+    endMinute: 16 * 60,
+    locationName: onlineLocationName,
+  },
+  {
+    userId: "seed-advisor-marit",
+    weekday: 1,
+    startMinute: 12 * 60,
+    endMinute: 16 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-marit",
+    weekday: 3,
+    startMinute: 9 * 60,
+    endMinute: 12 * 60,
+    locationName: onlineLocationName,
+  },
+  {
+    userId: "seed-advisor-margrethe",
+    weekday: 2,
+    startMinute: 9 * 60,
+    endMinute: 13 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-margrethe",
+    weekday: 5,
+    startMinute: 10 * 60,
+    endMinute: 14 * 60,
+    locationName: onlineLocationName,
+  },
+  {
+    userId: "seed-advisor-guro",
+    weekday: 3,
+    startMinute: 10 * 60,
+    endMinute: 15 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-guro",
+    weekday: 5,
+    startMinute: 9 * 60,
+    endMinute: 12 * 60,
+    locationName: schoolLocationName,
+  },
+  {
+    userId: "seed-advisor-guro",
+    weekday: 5,
+    startMinute: 13 * 60,
+    endMinute: 15 * 60,
+    locationName: onlineLocationName,
+  },
+];
+
+/**
+ * Data from earlier versions of this seed. It is deactivated, not deleted, so
+ * bookings that point at it stay intact.
+ */
+const legacyAdvisorUserIds = ["seed-advisor-ola", "seed-advisor-kari"];
+const legacyCategoryNames = [
+  "Studieveiledning",
+  "Karriereveiledning",
+  "Praksis og utplassering",
+];
+const legacyLocationNames = [
+  "Hamar – Storgata 10",
+  "Lillehammer – Kirkegata 5",
 ];
 
 /**
@@ -221,8 +435,7 @@ const seedResources = [
   {
     topicSlug: "okonomi",
     title: "Stipend og lån",
-    description:
-      "Hva du kan få i stipend og lån, og hvordan du søker om det.",
+    description: "Hva du kan få i stipend og lån, og hvordan du søker om det.",
     url: "https://lanekassen.no/nb-NO/stipend-og-lan/",
     provider: "Lånekassen",
     type: "service" as const,
@@ -251,8 +464,7 @@ const seedResources = [
   {
     topicSlug: "jobb",
     title: "Arbeidsplassen",
-    description:
-      "Ledige stillinger, CV-verktøy og råd om jobbsøking fra NAV.",
+    description: "Ledige stillinger, CV-verktøy og råd om jobbsøking fra NAV.",
     url: "https://arbeidsplassen.nav.no/",
     provider: "NAV",
     type: "service" as const,
@@ -320,12 +532,11 @@ async function seed() {
   // available time, regardless of when the seed is run. Dates are plain Oslo
   // calendar dates (YYYY-MM-DD), which is how the schema stores them.
   const validFrom = formatIsoDate(
-    new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000),
+    new Date(now.getTime() - 63 * 24 * 60 * 60 * 1000),
   );
   const validTo = formatIsoDate(
     new Date(now.getTime() + 84 * 24 * 60 * 60 * 1000),
   );
-  const exceptionDate = nextWednesday(now);
 
   for (const seedUser of seedUsers) {
     await db
@@ -392,6 +603,20 @@ async function seed() {
         },
       });
   }
+
+  // Retire data from earlier versions of the seed without deleting it.
+  await db
+    .update(schema.advisor)
+    .set({ active: false, disabledAt: now, updatedAt: now })
+    .where(inArray(schema.advisor.userId, legacyAdvisorUserIds));
+  await db
+    .update(schema.category)
+    .set({ active: false, updatedAt: now })
+    .where(inArray(schema.category.name, legacyCategoryNames));
+  await db
+    .update(schema.location)
+    .set({ active: false, updatedAt: now })
+    .where(inArray(schema.location.name, legacyLocationNames));
 
   for (const seedTopic of seedTopics) {
     await db
@@ -463,12 +688,9 @@ async function seed() {
     );
 
   const advisorIds = advisorRows.map((advisor) => advisor.id);
-  const olaAdvisorId = advisorRows.find(
-    (advisor) => advisor.userId === "seed-advisor-ola",
-  )?.id;
-  const kariAdvisorId = advisorRows.find(
-    (advisor) => advisor.userId === "seed-advisor-kari",
-  )?.id;
+  const advisorIdByUserId = new Map(
+    advisorRows.map((advisor) => [advisor.userId, advisor.id]),
+  );
 
   const categoryRows = await db
     .select({ id: schema.category.id, name: schema.category.name })
@@ -484,17 +706,8 @@ async function seed() {
     locationRows.map((location) => [location.name, location.id]),
   );
 
-  const hamarId = locationIdByName.get("Hamar – Storgata 10");
-  const lillehammerId = locationIdByName.get("Lillehammer – Kirkegata 5");
-
-  if (
-    advisorIds.length === 0 ||
-    !olaAdvisorId ||
-    !kariAdvisorId ||
-    !hamarId ||
-    !lillehammerId
-  ) {
-    throw new Error("Seed data is incomplete");
+  if (advisorIds.length !== seedAdvisors.length) {
+    throw new Error("Seed data is incomplete: advisors are missing");
   }
 
   // Rules and category links have no natural unique key, so rebuild them for
@@ -506,108 +719,247 @@ async function seed() {
     .delete(schema.availabilityRule)
     .where(inArray(schema.availabilityRule.advisorId, advisorIds));
 
-  const advisorCategoryLinks = [
-    {
-      advisorId: olaAdvisorId,
-      categoryId: categoryIdByName.get("Studieveiledning"),
-    },
-    {
-      advisorId: olaAdvisorId,
-      categoryId: categoryIdByName.get("Karriereveiledning"),
-    },
-    {
-      advisorId: kariAdvisorId,
-      categoryId: categoryIdByName.get("Studieveiledning"),
-    },
-    {
-      advisorId: kariAdvisorId,
-      categoryId: categoryIdByName.get("Praksis og utplassering"),
-    },
-  ].filter(
-    (link): link is { advisorId: number; categoryId: number } =>
-      link.categoryId !== undefined,
+  // Advisors offer different combinations, so the public lists and the
+  // booking form show a realistic spread. Every category is offered by at
+  // least two advisors.
+  const seedAdvisorCategoryNames: Record<string, string[]> = {
+    "seed-advisor-thomas": [
+      "Valg av yrke og utdanning",
+      "Frister, krav og finansiering",
+      "Yrker og arbeidsmarked",
+      "Informasjon og veiledningsverktøy",
+    ],
+    "seed-advisor-liv": [
+      "Valg av yrke og utdanning",
+      "Frister, krav og finansiering",
+      "Jobbsøking",
+    ],
+    "seed-advisor-marit": [
+      "Valg av yrke og utdanning",
+      "Yrker og arbeidsmarked",
+      "Jobbsøking",
+      "Informasjon og veiledningsverktøy",
+    ],
+    "seed-advisor-margrethe": [
+      "Frister, krav og finansiering",
+      "Yrker og arbeidsmarked",
+      "Jobbsøking",
+    ],
+    "seed-advisor-guro": [
+      "Valg av yrke og utdanning",
+      "Jobbsøking",
+      "Informasjon og veiledningsverktøy",
+    ],
+  };
+
+  const advisorCategoryLinks = advisorRows.flatMap((advisorRow) =>
+    (seedAdvisorCategoryNames[advisorRow.userId] ?? []).map((name) => {
+      const categoryId = categoryIdByName.get(name);
+
+      if (!categoryId) {
+        throw new Error(`Seed category is missing: ${name}`);
+      }
+
+      return { advisorId: advisorRow.id, categoryId };
+    }),
   );
 
-  if (advisorCategoryLinks.length > 0) {
-    await db.insert(schema.advisorCategory).values(advisorCategoryLinks);
-  }
+  await db.insert(schema.advisorCategory).values(advisorCategoryLinks);
 
-  await db.insert(schema.availabilityRule).values([
-    {
-      advisorId: olaAdvisorId,
-      weekday: 1,
-      startMinute: 9 * 60,
-      endMinute: 15 * 60,
-      locationId: hamarId,
-      validFrom,
-      validTo,
-      updatedAt: now,
-    },
-    {
-      advisorId: olaAdvisorId,
-      weekday: 3,
-      startMinute: 9 * 60,
-      endMinute: 15 * 60,
-      locationId: hamarId,
-      validFrom,
-      validTo,
-      updatedAt: now,
-    },
-    {
-      advisorId: olaAdvisorId,
-      weekday: 5,
-      startMinute: 9 * 60,
-      endMinute: 12 * 60,
-      locationId: lillehammerId,
-      validFrom,
-      validTo,
-      updatedAt: now,
-    },
-    {
-      advisorId: kariAdvisorId,
-      weekday: 2,
-      startMinute: 10 * 60,
-      endMinute: 16 * 60,
-      locationId: lillehammerId,
-      validFrom,
-      validTo,
-      updatedAt: now,
-    },
-    {
-      advisorId: kariAdvisorId,
-      weekday: 4,
-      startMinute: 10 * 60,
-      endMinute: 16 * 60,
-      locationId: lillehammerId,
-      validFrom,
-      validTo,
-      updatedAt: now,
-    },
-  ]);
+  const ruleRows = seedRules.map((rule) => {
+    const advisorId = advisorIdByUserId.get(rule.userId);
+    const locationId = locationIdByName.get(rule.locationName);
 
-  // One closed day so the exception handling is visible in development.
+    if (!advisorId || !locationId) {
+      throw new Error(`Seed rule is incomplete for ${rule.userId}`);
+    }
+
+    return {
+      advisorId,
+      weekday: rule.weekday,
+      startMinute: rule.startMinute,
+      endMinute: rule.endMinute,
+      locationId,
+      validFrom,
+      validTo,
+      updatedAt: now,
+    };
+  });
+
+  await db.insert(schema.availabilityRule).values(ruleRows);
+
+  // Exceptions across advisors, both past and future, so every kind is
+  // visible in development. The dates move with "now" on each run.
+  const dateOffset = (days: number) =>
+    formatIsoDate(new Date(now.getTime() + days * 24 * 60 * 60 * 1000));
+
+  const seedExceptions = [
+    {
+      userId: "seed-advisor-thomas",
+      date: nextWednesday(now),
+      type: "blocked" as const,
+      startMinute: null,
+      endMinute: null,
+      locationName: null,
+      note: "Planleggingsdag",
+    },
+    {
+      userId: "seed-advisor-liv",
+      date: dateOffset(3),
+      type: "blocked" as const,
+      startMinute: 11 * 60,
+      endMinute: 13 * 60,
+      locationName: null,
+      note: "Møte",
+    },
+    {
+      userId: "seed-advisor-marit",
+      date: dateOffset(4),
+      type: "extra" as const,
+      startMinute: 16 * 60,
+      endMinute: 18 * 60,
+      locationName: onlineLocationName,
+      note: "Kveldsveiledning",
+    },
+    {
+      userId: "seed-advisor-margrethe",
+      date: dateOffset(5),
+      type: "locationOverride" as const,
+      startMinute: null,
+      endMinute: null,
+      locationName: onlineLocationName,
+      note: "Hjemmekontor",
+    },
+    {
+      userId: "seed-advisor-guro",
+      date: dateOffset(-10),
+      type: "blocked" as const,
+      startMinute: null,
+      endMinute: null,
+      locationName: null,
+      note: "Syk",
+    },
+    {
+      userId: "seed-advisor-liv",
+      date: dateOffset(-5),
+      type: "blocked" as const,
+      startMinute: 12 * 60,
+      endMinute: 14 * 60,
+      locationName: null,
+      note: "Annet oppdrag",
+    },
+  ];
+
   await db
     .delete(schema.availabilityException)
     .where(inArray(schema.availabilityException.advisorId, advisorIds));
-  await db.insert(schema.availabilityException).values({
-    advisorId: olaAdvisorId,
-    date: exceptionDate,
-    startMinute: null,
-    endMinute: null,
-    locationId: null,
-    isAvailable: false,
-    note: "Planleggingsdag",
-    updatedAt: now,
+
+  const exceptionRows = seedExceptions.map((exception) => {
+    const advisorId = advisorIdByUserId.get(exception.userId);
+
+    if (!advisorId) {
+      throw new Error(`Seed exception is incomplete for ${exception.userId}`);
+    }
+
+    return {
+      advisorId,
+      date: exception.date,
+      type: exception.type,
+      startMinute: exception.startMinute,
+      endMinute: exception.endMinute,
+      locationId: exception.locationName
+        ? (locationIdByName.get(exception.locationName) ?? null)
+        : null,
+      isAvailable: exception.type !== "blocked",
+      note: exception.note,
+      updatedAt: now,
+    };
   });
+
+  await db.insert(schema.availabilityException).values(exceptionRows);
+
+  const categoryIdsByAdvisorId = new Map<number, number[]>();
+
+  for (const link of advisorCategoryLinks) {
+    const list = categoryIdsByAdvisorId.get(link.advisorId) ?? [];
+    list.push(link.categoryId);
+    categoryIdsByAdvisorId.set(link.advisorId, list);
+  }
+
+  const bookingAdvisors = advisorRows.map((advisorRow) => {
+    const account = seedUsers.find((seedUser) => seedUser.id === advisorRow.userId);
+
+    if (!account) {
+      throw new Error(`Seed account is missing for ${advisorRow.userId}`);
+    }
+
+    return {
+      id: advisorRow.id,
+      userId: advisorRow.userId,
+      name: account.name,
+      email: account.email,
+    };
+  });
+
+  const bookingSeed = await seedBookings({
+    db,
+    now,
+    adminUserId: "seed-admin",
+    advisors: bookingAdvisors,
+    categoryIdsByAdvisorId,
+    locations: locationRows.map((location) => ({
+      id: location.id,
+      name: location.name,
+    })),
+    rules: ruleRows.map((rule) => ({
+      advisorId: rule.advisorId,
+      weekday: rule.weekday,
+      startMinute: rule.startMinute,
+      endMinute: rule.endMinute,
+      locationId: rule.locationId,
+      validFrom: rule.validFrom,
+      validTo: rule.validTo,
+      active: true,
+    })),
+    exceptions: exceptionRows.map((exception) => ({
+      advisorId: exception.advisorId,
+      date: exception.date,
+      type: exception.type,
+      startMinute: exception.startMinute,
+      endMinute: exception.endMinute,
+      locationId: exception.locationId,
+      note: exception.note,
+    })),
+  });
+
+  if (bookingSeed.extraExceptions.length > 0) {
+    await db.insert(schema.availabilityException).values(
+      bookingSeed.extraExceptions.map((exception) => ({
+        ...exception,
+        isAvailable: true,
+        updatedAt: now,
+      })),
+    );
+  }
 
   console.info("Seed completed", {
     users: seedUsers.length,
     advisors: advisorIds.length,
-    categories: categoryRows.length,
-    locations: locationRows.length,
+    categories: seedCategories.length,
+    locations: seedLocations.length,
+    rules: ruleRows.length,
+    exceptions: exceptionRows.length + bookingSeed.extraExceptions.length,
     topics: seedTopics.length,
     resources: seedResources.length,
   });
+
+  console.info("Bookings by status", bookingSeed.counts);
+
+  console.info("Management links (development):");
+
+  for (const link of bookingSeed.links) {
+    console.info(`  ${link.label}: ${link.url}`);
+  }
 }
 
 seed()
