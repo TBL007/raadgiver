@@ -15,7 +15,7 @@ set -euo pipefail
 
 JOB="${1:?bruk: callCron.sh <send-outbox|queue-reminders|cleanup>}"
 BASE_URL="${BASE_URL:-http://127.0.0.1:3000}"
-CRON_ENV="${CRON_ENV:-/etc/booking/cron.env}"
+CRON_ENV="${CRON_ENV:-/etc/booking/booking.env}"
 
 set -a
 # shellcheck disable=SC1090

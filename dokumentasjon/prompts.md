@@ -480,3 +480,158 @@ Routes (all `POST` unless stated, `Cache-Control: no-store`, JSON result with co
 ## Working method
 
 Small commits with clear English messages. Run lint, type-check and tests. End with a summary, including how to run each cron endpoint locally (with a sample `curl`) and any assumptions.
+
+Read AGENTS.md first and follow it. Phases 1 to 4 are in the repo. This is phase 5: everything an advisor needs. Commit each part separately and keep docs/database.md, docs/api.md and README.md up to date. All text is Norwegian bokmål. Remember the AGENTS.md rule: search, sort and filter use client state (no URL changes, no page reloads).
+
+## Part A: Foundations
+
+- Schema: `advisor.feedToken` (varchar, unique, nullable).
+- `requireRole('advisor')` returns the current user and their `advisor` row, derived **from the session**, never from a client-supplied id. Every query and mutation is scoped to that advisor. Return 403 for other roles and 401 when not logged in. Admins do not automatically get advisor access.
+- Layout `/radgiver/*`: header, left sidebar (Mine timer, Tilgjengelighet, Kategorier, Steder), a "Logg ut" button, `aria-current` on the active item, landmarks, skip link. On mobile the sidebar becomes a menu button.
+- Write an `auditLog` row for every mutation in this phase.
+
+## Part B: "Mine timer" (`/radgiver`)
+
+- Load the advisor's bookings once through `GET /api/advisor/bookings?from=&to=` (default: 30 days back to 90 days ahead, max 500 rows, with a "Last inn flere" button that fetches the next chunk). Filter, search and sort in client state.
+- Controls: search (student name, e-post, reason), category filter, status filter, period toggle (Kommende, Tidligere, Alle), and sort by time, name or category via buttons in the column headers (`aria-sort`). Show the result count in an `aria-live="polite"` region and keep an empty state.
+- Table columns: Tid, Navn, E-post, Kategori, Sted, Status, Handlinger. On mobile render each row as a card. Statuses shown in Norwegian with text and an icon, not color alone.
+- Row details (expand): grunn for timen, lengde, when the booking was made.
+- Actions, each with a confirmation dialog where it changes data (Designsystemet Dialog, focus trap, Esc, focus returned):
+  - **Avbestill** (`POST /api/advisor/bookings/[id]/cancel`, optional reason): status `cancelledByAdvisor`, frees the slots, skips pending reminders, increments `sequence`, queues `cancelled` emails to the student and the advisor, same transaction rules as the student cancel in phase 3. Idempotent.
+  - **Send påminnelse** (`POST /api/advisor/bookings/[id]/remind`): queues a `reminder` for the student with `sendAfter = now`. Allowed only for upcoming `booked` bookings and at most once per hour per booking (return 429 with a Norwegian message).
+  - **Marker som gjennomført / Ikke møtt** (`POST /api/advisor/bookings/[id]/status`, body `{ status: "completed" | "noShow" }`): only after the start time, only from `booked`.
+  - Update the table through state after each action. No page reload.
+- Calendar: button "Last ned kalender (.ics)" (`GET /api/advisor/bookings.ics`, all upcoming `booked` bookings, using `src/lib/ics.ts`) and a subscription link. `GET /api/advisor/feed/[feedToken].ics` is public by token, `Cache-Control: private, max-age=300`, contains the same bookings with correct `UID` and `SEQUENCE`. Buttons "Kopier abonnementslenke" and "Lag ny lenke" (`POST /api/advisor/feed/regenerate` invalidates the old token). Show a short note that anyone with the link can see the bookings.
+
+## Part C: Availability (`/radgiver/tilgjengelighet`)
+
+- **Weekly rules** (`/api/advisor/availability-rules`, GET/POST, PATCH/DELETE `[id]`): list grouped by weekday. Form: weekday, from time, to time (15-minute steps, end after start), valid from, valid to (optional), location, active toggle. Zod validation with Norwegian messages. Reject exact duplicates.
+- **Exceptions** (`/api/advisor/availability-exceptions`, same verbs): type `blocked` (whole day or time range), `extra` (extra window with location) or `locationOverride` (different location for the day), with a date and optional note.
+- **Preview** (`GET /api/advisor/availability-preview?from=&to=`): for the next 14 days show the resulting free windows and the number of booked appointments per day, using `src/lib/availability.ts`. Display it as a simple list or week grid below the forms.
+- Existing bookings are never deleted or moved automatically. When a change (blocked day, deleted or shortened rule) affects existing future bookings, show a warning dialog listing them ("3 timer ligger i dette tidsrommet") with the options "Behold timene" and "Avbestill berørte timer" (the latter uses the same cancel logic and emails).
+
+## Part D: Categories (`/radgiver/kategorier`)
+
+- `GET/PUT /api/advisor/categories`: the advisor chooses which categories they offer (`advisorCategory`) from a checkbox list. At least one category must stay selected.
+- `POST /api/categories`: an advisor can create a new category (name, description). Editing and deactivating shared categories is admin-only (phase 6). Say so in the UI.
+
+## Part E: Locations (`/radgiver/steder`)
+
+- `GET/POST /api/locations`, `PATCH /api/locations/[id]`: create and edit locations (name, address, onlineUrl, active). Show a notice that changes apply to everyone who uses the location. Do not allow deactivating a location that is used by an active rule or exception.
+- **Location sync** (`src/lib/locationSync.ts`): `reconcileBookingLocations(advisorId)` recomputes the applicable location for every future `booked` booking of the advisor using the availability logic (rule plus exception). For each booking whose location changed: update `booking.locationId`, increment `sequence`, and queue a `locationChanged` email for the student unless a pending one already exists. Call it after any change to a rule, an exception, or a location record (for a location change, run it for all advisors that use it, in one transaction batch). Emails show the new location and attach the updated `.ics`.
+
+## Tests
+
+- Authorization: advisor A can never read or change advisor B's bookings, rules, exceptions or feed; wrong role gets 403.
+- Cancel by advisor: slots freed, emails queued, idempotent. Reminder limit of once per hour. Status change only after start.
+- Rules and exceptions: validation, preview results, DST week, warning list of affected bookings, "Behold" keeps bookings.
+- Location sync: only changed bookings are updated, one email each, no duplicates on repeated runs.
+- Feed: token required, regenerate invalidates the old token.
+- Client state: filters, search and sorting do not change the URL.
+
+## Constraints
+
+- No admin features (phase 6). No new dependencies. Follow AGENTS.md.
+
+## Working method
+
+Small commits with clear English messages. Run lint, type-check and tests. End with a summary of routes added, what an advisor can do, and any assumptions.
+
+Read AGENTS.md first and follow it. Phases 1 to 5 are in the repo. This is phase 6: the admin area, resource management, accessibility and security polish. Commit each part separately and keep docs up to date. All text is Norwegian bokmål. Search, sort and filter use client state (no URL changes).
+
+## Part A: Admin foundations
+
+- `requireRole('admin')` for all `/admin/*` pages and `/api/admin/*` routes (401/403 otherwise). Admin shell like the advisor shell, with navigation: Oversikt, Timer, Rådgivere, Kategorier, Steder, Ressurser, Innhold, Logg.
+- Every mutation writes an `auditLog` row.
+- **Oversikt:** a few counters (upcoming bookings, requests in the last 7 days, active advisors, failed emails in the outbox) with links.
+
+## Part B: Bookings (`/admin/timer`)
+
+- Load once through `GET /api/admin/bookings?from=&to=` (default 30 days back to 90 ahead, with "Last inn flere"). Client-state search (student, e-post, reason), filters for advisor, category, status and period, and sorting.
+- Columns: Tid, Rådgiver, Kategori, Navn, E-post, Sted, Status, Handlinger. Mobile: cards.
+- Actions: cancel (reuses the cancel logic, `cancelledByAdvisor`, with emails), change status (`completed`, `noShow`), and **permanent delete** (`DELETE /api/admin/bookings/[id]`) only for bookings that are cancelled, completed, no-show, or ended in the past. Delete uses a confirmation dialog that requires typing "slett", cascades to slots and outbox rows, and writes an audit row without personal data. This completes create, read, update and delete for booking requests.
+- Export the filtered list as CSV in the browser (client-side, no new dependency). Include a note that it contains personal data.
+
+## Part C: Advisors (`/admin/radgivere`, `/api/admin/advisors`)
+
+- List with search and status filter (Aktive, Deaktiverte, Alle).
+- **Create:** email, name, displayName, title, bio (plain text, line breaks kept), phone, publicEmail, photoUrl, sortOrder. Creates the `user` (role `advisor`, `emailVerified` true) and the `advisor` row in one transaction. Reject an email that already exists as an admin or advisor.
+- **Edit** all fields except the login email (changing the login email is a separate action with a confirmation dialog).
+- **Disable/enable** (`POST /api/admin/advisors/[id]/disable` and `/enable`): sets `active` and `disabledAt`. Disabled advisors disappear from public lists and cannot get new bookings, and their login stays blocked. Existing bookings, rules and history are kept. Show the number of future bookings and offer "Behold" (default) or "Avbestill alle fremtidige" (same cancel logic and emails). Advisors are never deleted.
+- Reordering: simple up/down buttons that update `sortOrder` (no drag-and-drop dependency).
+- Guard rails: an admin cannot disable or demote themselves, and at least one admin must always exist.
+
+## Part D: Shared data
+
+- **Kategorier** (`/admin/kategorier`): full CRUD for categories (name, description, active). Deactivating hides a category for new bookings but keeps old ones. Deleting is only possible for categories that were never used; otherwise show "Deaktiver i stedet".
+- **Steder** (`/admin/steder`): list all locations with usage counts, edit, deactivate (same rules as phase 5, location sync runs after changes).
+- **Ressurser** (`/admin/ressurser`): CRUD for resource topics and resources (title, description, url validated as http/https, topic, sortOrder, active). Search and topic filter in client state. Changes show on `/ressurser` without a rebuild (make sure caching does not hide updates: use `revalidatePath` or no static caching for that page).
+- **Innhold** (`/admin/innhold`): edit the `siteContent` values used on the front page: hero intro text, the "Trenger du noen å snakke med?" callout text and the contact note. Plain text only, length limits, safe rendering (no HTML). Fall back to the built-in defaults when a key is empty.
+- **Logg** (`/admin/logg`): read-only audit log list with client-state filter on action and date, showing the latest 500 entries.
+
+## Part E: Accessibility pass
+
+- Check every page for: one `h1`, logical heading order, landmarks, skip links, visible focus, keyboard-only operation of dialogs, date strip, time chips, tables, filters and menus, form labels and error summaries, `aria-live` regions for results and status messages, `lang="nb"`, sufficient contrast (dark green `#005850` for white text), touch targets of at least 44px, and `prefers-reduced-motion`.
+- Add Playwright with `@axe-core/playwright` (approved devDependencies, reason: automated end-to-end and accessibility checks). Write smoke tests that open each public page and the main flows (booking, cancel, change, advisor login with the dev OTP fallback, admin list) and fail on serious or critical axe violations. Add an `npm run test:e2e` script.
+- Fix every violation found. List anything you could not fix in `docs/accessibility.md`, together with the manual checks done (keyboard, zoom to 200 %, mobile width).
+
+## Part F: Security and robustness
+
+- Security headers through `next.config` (for example `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`/`frame-ancestors`, `Permissions-Policy`) and a Content-Security-Policy that works with the app (nonce or hash for Next.js inline scripts; test it).
+- Review rate limits on login, code sending, booking, cancel, change, and resource search endpoints. Make failures return a clear Norwegian message with 429.
+- Review every `/api/*` route: input validation, authorization, no personal data in logs, no stack traces in responses, consistent error format `{ error: "code", message: "Norsk tekst" }`.
+- Add loading, error and empty states everywhere they are missing. Make `error.tsx` and `not-found.tsx` helpful and consistent with the school's profile.
+- Run `npm audit` and remove unused dependencies and dead code.
+
+## Tests
+
+- Authorization for every `/api/admin/*` route (advisor and anonymous get 403/401).
+- Create advisor transaction, duplicate email rejected, self-disable blocked, last-admin protection, disable keeps data and blocks new bookings.
+- Permanent delete rules. Category delete versus deactivate. Resource CRUD and URL validation. `siteContent` fallbacks.
+- E2E and axe tests from Part E.
+
+## Constraints
+
+- No new runtime dependencies. Follow AGENTS.md.
+
+## Working method
+
+Small commits with clear English messages. Run lint, type-check, unit tests and e2e tests. End with a summary of what was added, remaining known issues and any assumptions.
+
+Read AGENTS.md first and follow it. Phases 1 to 6 are in the repo. This is phase 7: delivery. Commit each part separately.
+
+## Part A: GitHub
+
+- `.github/workflows/ci.yml`: on every push and pull request run install (with cache), lint, type-check and unit tests, then `next build` with dummy environment variables from `.env.example`. Add a second job for the Playwright e2e tests with a MariaDB service container (migrate and seed first). Add status badges to the README.
+- Add a pull request template and an issue template (one bug, one task), both in Norwegian or English consistently with the README.
+- Confirm `.gitignore` covers `.env*` (except `.env.example`), `node_modules`, build output, Playwright reports and local backups. Make sure no secrets, tokens or personal data are in the git history of the working tree. If you find any, tell me and stop.
+
+## Part B: Deployment preparation
+
+- `scripts/deploy.sh`: runs on the server as the app user. Steps: `git pull`, `npm ci`, `npm run build`, run migrations with the environment loaded from `/etc/booking/booking.env`, restart through `systemctl restart booking`, then check `GET http://127.0.0.1:3000/api/health` and fail loudly if it does not return ok. Print what it does. No secrets in the script.
+- `scripts/backupDb.sh` and `scripts/callCron.sh` exist on the server already. Keep copies of both in the repo under `scripts/server/` with a short header comment on how they are installed, so the repo documents the whole setup.
+- `docs/deployment.md`: an overview in Norwegian of the server setup (Ubuntu, MariaDB, nginx with HTTPS, systemd, cron jobs, ufw), the environment variables (names and meaning only, no values), how to deploy an update, how to create the first admin (`npm run admin:create`), how to check logs, and how to restore a database backup. Keep it factual and short.
+- Verify the production build works with `output` settings as used on the server (`next start`), and that `NODE_ENV=production` disables the development seed and the console fallback for login codes. Add a startup check that fails fast in production when required environment variables are missing.
+
+## Part C: Documentation
+
+- Bring `README.md` to final state in Norwegian: purpose (a school prototype, not the official site), features, tech stack, architecture, folder structure, local setup, scripts, testing, deployment pointer, conventions, screenshots placeholders, license note about the school's logo and graphic profile being used only for this assignment.
+- `docs/database.md`: verify the Mermaid ER diagram matches the actual schema table by table and column by column. Write a small script (`npm run docs:check-schema`) that fails when a table or column in the Drizzle schema is missing from the document. Fix any difference.
+- `docs/api.md`: verify it lists every route with method, purpose and access (public, advisor, admin, cron).
+- `docs/design.md`: fonts, color tokens with contrast ratios, the cut-corner shape, logo rules, icon pack.
+- `docs/testing.md`: what is tested and how to run it, with the latest counts of unit and e2e tests and their results.
+
+## Part D: Report material
+
+Create `docs/rapport-underlag.md` in Norwegian as factual input for my technical report. Do not write the report. Include:
+
+1. A table mapping each assignment requirement (front page with information, resource page, responsive design, school colors and logo, request form, data stored and shown on its own page, hosting on Ubuntu, GitHub, data model) and each optional challenge (full CRUD, choose advisor or category, login, search/filter) to the feature, file path and route that implements it.
+2. A CRUD table for booking requests: which route and page does create, read, update and delete, and who may use it.
+3. Known limitations and deviations from the original plan (for example: email login code instead of Feide, Gmail SMTP, token handling with hash plus encrypted copy, retention of 12 months, location sync, what is not implemented).
+4. A list of security measures and accessibility measures actually implemented, with where to find them.
+5. A list of problems found during testing and how they were fixed, based on the git history and test results.
+6. Suggested improvements for a production version.
+
+## Final check
+
+Run the full pipeline (lint, type-check, unit tests, e2e, build, `docs:check-schema`). End with a summary, a list of anything that needs manual work from me (for example screenshots, the real SMTP password, the logo permission question) and any assumptions.
