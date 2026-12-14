@@ -11,9 +11,9 @@ til skolen.
 Elever kan bestille en ledig tid uten å logge inn, og får en personlig lenke til
 timen. Rådgivere og administratorer logger inn med e-post og engangskode.
 
-# reflekson
+## refleksjon
 
-[reflekson markdown](/dokumentasjon/reflekjson.md)
+[hoved dokumentasjon](/dokumentasjon/reflekjson.md)
 
 ## Teknologistabel
 

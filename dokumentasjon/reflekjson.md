@@ -47,6 +47,6 @@ det endte opp med å bli ca 50 000 linjer kode og jeg har ikke skrevet en eneste
 
 # annen dokumentasjon
 
-[serveren](/dokumentasjon/server.md)
-[bruker flow](/dokumentasjon/flow.md)
-[sikkerhet](/dokumentasjon/sikkerhet.md)
+- [serveren](/dokumentasjon/server.md)
+- [bruker flow](/dokumentasjon/flow.md)
+- [sikkerhet](/dokumentasjon/sikkerhet.md)
