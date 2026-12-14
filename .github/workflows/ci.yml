@@ -23,8 +23,7 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
-      - name: Create CI encryption key
-        run: echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+
       - name: Production build
         run: npm run build
         env:
@@ -72,6 +71,8 @@ jobs:
       - run: npm ci
       - name: Apply migrations
         run: npm run db:migrate
+      - name: Create CI encryption key
+        run: echo "TOKEN_ENCRYPTION_KEY=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
       - name: Seed development data
         run: npm run db:seed
       - name: Install Playwright browsers
