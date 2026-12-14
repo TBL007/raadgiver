@@ -32,11 +32,19 @@ function getTransporter(): Mail | null {
   }
 
   if (!transporter) {
+    // One pooled transporter for the whole process. The timeouts make SMTP
+    // problems fail fast instead of hanging the caller.
     transporter = createTransport({
       host: "smtp.gmail.com",
       port: 465,
       secure: true,
       auth: { user, pass: password },
+      pool: true,
+      maxConnections: 3,
+      maxMessages: 50,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 20_000,
     });
   }
 
@@ -79,6 +87,49 @@ export async function sendMail(message: MailMessage): Promise<boolean> {
   });
 
   return true;
+}
+
+/**
+ * SMTP login failures and Gmail's daily sending limit are not per-message
+ * problems. The outbox stops the run and leaves the rows pending instead of
+ * burning their retries.
+ */
+export function isFatalSmtpError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const details = error as {
+    code?: unknown;
+    responseCode?: unknown;
+    response?: unknown;
+    message?: unknown;
+  };
+
+  if (details.code === "EAUTH" || details.responseCode === 535) {
+    return true;
+  }
+
+  const text = [
+    typeof details.response === "string" ? details.response : "",
+    typeof details.message === "string" ? details.message : "",
+  ]
+    .join(" ")
+    .toLowerCase();
+
+  if (
+    text.includes("username and password not accepted") ||
+    text.includes("invalid login") ||
+    text.includes("authentication failed")
+  ) {
+    return true;
+  }
+
+  return (
+    text.includes("daily user sending limit") ||
+    text.includes("sending limit exceeded") ||
+    (details.responseCode === 550 && text.includes("limit"))
+  );
 }
 
 function buildOtpEmail(otp: string): MailContent {

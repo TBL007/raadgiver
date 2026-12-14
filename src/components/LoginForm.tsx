@@ -70,7 +70,7 @@ export function LoginForm() {
     return (
       <div className="login-card">
         <Heading level={1} data-size="lg">
-          Sjekk e-posten din
+          Steg 2: Engangskode
         </Heading>
         <Paragraph>
           Vi har sendt en sekssifret kode til <strong>{email}</strong>. Koden er
@@ -130,7 +130,7 @@ export function LoginForm() {
   return (
     <div className="login-card">
       <Heading level={1} data-size="lg">
-        Logg inn
+        Steg 1: E-post
       </Heading>
       <Paragraph>
         Skriv inn e-postadressen din. Vi sender deg en engangskode på e-post, så

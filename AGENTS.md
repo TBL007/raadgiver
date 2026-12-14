@@ -45,6 +45,34 @@ Appointment booking system for student advisors (rådgivere), styled after Innla
 - Advisors manage their own bookings, availability, categories and locations.
 - Admins see all bookings and manage advisors (soft-disable only).
 
+## Project context and design
+
+Phase 2 is a working prototype of the public part of the counselling site for
+Hamar katedralskole. The visual reference is the school's page on
+`hamar-katedral.vgs.no` and the Innlandet fylke profile, not a generic
+administrative app.
+
+- Brand colours: `#009d4f` (accents, borders, icons, large text), `#005850`
+  (filled buttons and any surface with white text), and the grays `#cfd2d3`,
+  `#6f7271`, `#3d4543`. White on `#009d4f` fails WCAG AA for normal text, so
+  filled surfaces use the dark green.
+- Secondary profile colours are used sparingly and never as the only state cue.
+- Fonts are Roboto for body text and Roboto Slab for headings, loaded with
+  `next/font/google`. The Designsystemet token is `--ds-font-family`.
+- The cut-corner shape is used only on the hero, the social-pedagogical callout
+  and the "Ledige tider" box. Never on an element that can receive keyboard
+  focus.
+- The logo files live in `public/brand/` and are referenced from one component
+  only, with the alt text "Hamar katedralskole".
+- Use Designsystemet components and tokens before writing custom CSS. Shared
+  content such as navigation, footer links and contact details belongs in
+  `src/lib/site.ts`.
+
+Phase 2 contains the public pages, the booking flow, resource search, the
+personal booking page, a read-only admin list, docs and seed data. Email
+delivery, reminders, change/cancel and advisor/admin editing are later phases;
+placeholders are acceptable, silently broken features are not.
+
 ## Stack
 
 - Next.js (App Router), TypeScript
@@ -84,18 +112,18 @@ src/
   db/             schema.ts and migrations
   types/          shared types
   styles/         theme based on Designsystemet
-scripts/          server scripts (database backup)
+scripts/          seed, first admin and server scripts (database backup)
 ```
 
 Keep business logic in `lib/`. Route handlers and server actions stay thin: validate, authorize, call a service, return.
 
 ## Routes
 
-Public pages: `/`, `/time/[token]`, `/logg-inn`, `/personvern`, `/tilgjengelighet`
+Public pages: `/`, `/ressurser`, `/time/[token]`, `/logg-inn`, `/personvern`, `/tilgjengelighet`
 Advisor pages: `/radgiver`, `/radgiver/tilgjengelighet`, `/radgiver/kategorier`, `/radgiver/steder`
 Admin pages: `/admin`, `/admin/timer`, `/admin/radgivere`
 
-API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/categories`, `/api/locations`, `/api/advisor/*`, `/api/admin/*`, `/api/cron/*`, `/api/auth/[...all]`, `/api/health`
+API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/resources`, `/api/categories`, `/api/locations`, `/api/advisor/*`, `/api/admin/*`, `/api/cron/*`, `/api/auth/[...all]`, `/api/health`
 
 ## Data and business rules
 
@@ -121,6 +149,8 @@ API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/categor
 ## Email
 
 - Never send email inside the request that creates a booking. Insert a row in `emailOutbox` and let `/api/cron/send-outbox` deliver it with retries.
+- `emailOutbox` is only for booking email. Login codes are sent directly by the `emailOTP` callback through the shared pooled transporter and are never queued, because the outbox stores message content in plain text.
+- Do not await the OTP send inside `sendVerificationOTP`. Attach `.catch` that logs the error without the code, so existing and unknown addresses take the same time.
 - Email types: `confirmation`, `reminder`, `locationChanged`, `cancelled`, `changed`.
 - Reminders go out 24 hours before the booking. `reminderSentAt` prevents duplicates.
 - Send HTML and plain text. Attach an `.ics` file to confirmations, with a stable `UID` per booking and an increasing `SEQUENCE` on changes.
@@ -133,6 +163,13 @@ API groups: `/api/advisors`, `/api/availability`, `/api/bookings`, `/api/categor
 - Responsive from phone width up. Accessibility (UU) matters: keyboard navigation, visible focus, sufficient contrast, labels on all inputs, `role="status"` on confirmation banners.
 - Do not rely on color alone to show state.
 - Wireframes for all pages live in the design canvas. Follow their structure unless told otherwise.
+
+## Search, sort and filter
+
+- Search, sort and filter controls never change the page URL. They live in client state in a client component; do not use `router.push`, `router.replace` or `<Link>` for these controls.
+- Small lists are loaded once on the server and filtered with `useMemo` in the browser. Use `useDeferredValue` for free-text search and keep the search field focused.
+- Larger data sets call an API route with `fetch`. Query parameters in the fetch call are fine. Debounce the search input by about 250 ms, cancel stale requests with `AbortController`, and keep the previous results visible while loading.
+- Topic and segment filters are buttons with `aria-pressed`, and the result count is announced in an `aria-live="polite"` region.
 
 ## Commands
 

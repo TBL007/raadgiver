@@ -8,6 +8,55 @@
       "when": 1796731114597,
       "tag": "0000_volatile_harrier",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1796734026549,
+      "tag": "0001_outstanding_hydra",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1796807576818,
+      "tag": "0002_busy_puff_adder",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1796990961643,
+      "tag": "0003_phase3_booking_management",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1797185371260,
+      "tag": "0004_phase4_add_to_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1797185388076,
+      "tag": "0005_phase4_drop_stored_email_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1797190218184,
+      "tag": "0006_phase5_advisor_foundations",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1797196386432,
+      "tag": "0007_phase6_advisor_display_sort",
+      "breakpoints": true
     }
   ]
 }

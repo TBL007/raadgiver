@@ -34,6 +34,21 @@ const longDateFormatter = new Intl.DateTimeFormat(OSLO_LOCALE, {
   year: "numeric",
 });
 
+/** Formats a calendar date (`YYYY-MM-DD`) as `man. 8. des.` without shifting days. */
+const shortDateFormatter = new Intl.DateTimeFormat(OSLO_LOCALE, {
+  timeZone: "UTC",
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+
+/** Formats a calendar date (`YYYY-MM-DD`) for pickers and lists. */
+export function formatDateLabel(date: string): string {
+  const [year, month, day] = date.split("-").map(Number);
+
+  return shortDateFormatter.format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 export type OsloDateParts = {
   year: number;
   month: number;

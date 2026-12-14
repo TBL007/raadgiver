@@ -2,6 +2,11 @@ import "server-only";
 import { drizzle } from "drizzle-orm/mysql2";
 import mysql from "mysql2/promise";
 import * as schema from "@/db/schema";
+import { assertProductionEnv } from "@/lib/env";
+
+// Every database-backed request passes through here, so a missing
+// production variable fails immediately with a clear message.
+assertProductionEnv();
 
 const globalForDb = globalThis as unknown as {
   pool: mysql.Pool | undefined;
@@ -17,6 +22,7 @@ function createPool(): mysql.Pool {
   return mysql.createPool({
     uri: connectionString,
     charset: "utf8mb4",
+    timezone: "Z",
     connectionLimit: 10,
     waitForConnections: true,
     // Local MariaDB installations often use caching_sha2_password without TLS.
