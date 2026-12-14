@@ -11,20 +11,24 @@ til skolen.
 Elever kan bestille en ledig tid uten å logge inn, og får en personlig lenke til
 timen. Rådgivere og administratorer logger inn med e-post og engangskode.
 
+# reflekson
+
+[reflekson markdown](/dokumentasjon/reflekjson.md)
+
 ## Teknologistabel
 
-| Del | Teknologi |
-| --- | --- |
-| Rammeverk | Next.js 16 (App Router), React, TypeScript |
-| Styling | Designsystemet (`@digdir/designsystemet-react` og `-css`) med Innlandet-tema, egen CSS |
-| Database | MariaDB med Drizzle ORM og SQL-migreringer |
-| Innlogging | Better Auth med `emailOTP`-pluginen |
-| Validering | Zod |
-| E-post | Nodemailer mot Gmail SMTP, med egen utkø |
-| Kalender | `ics` |
-| Ikoner | `iconoir-react` |
-| Tester | `node:test`, Playwright og `@axe-core/playwright` |
-| Drift | Ubuntu, nginx med HTTPS, systemd og cron |
+| Del        | Teknologi                                                                              |
+| ---------- | -------------------------------------------------------------------------------------- |
+| Rammeverk  | Next.js 16 (App Router), React, TypeScript                                             |
+| Styling    | Designsystemet (`@digdir/designsystemet-react` og `-css`) med Innlandet-tema, egen CSS |
+| Database   | MariaDB med Drizzle ORM og SQL-migreringer                                             |
+| Innlogging | Better Auth med `emailOTP`-pluginen                                                    |
+| Validering | Zod                                                                                    |
+| E-post     | Nodemailer mot Gmail SMTP, med egen utkø                                               |
+| Kalender   | `ics`                                                                                  |
+| Ikoner     | `iconoir-react`                                                                        |
+| Tester     | `node:test`, Playwright og `@axe-core/playwright`                                      |
+| Drift      | Ubuntu, nginx med HTTPS, systemd og cron                                               |
 
 ## Krav
 
@@ -51,18 +55,18 @@ npm run dev
 
 ### Miljøvariabler
 
-| Variabel | Bruk |
-| --- | --- |
-| `APP_BASE_URL` | Offentlig base-URL, brukes i lenker |
-| `BETTER_AUTH_URL` | Base-URL for Better Auth |
-| `BETTER_AUTH_SECRET` | Hemmelighet for sesjoner og engangskoder |
-| `DATABASE_URL` | `mysql://bruker:passord@vert:3306/database` |
-| `GMAIL_USER` | Gmail-adressen som sender e-post |
-| `GMAIL_APP_PASSWORD` | App Password for Gmail |
-| `CRON_SECRET` | Delt hemmelighet for `/api/cron/*` |
-| `TOKEN_ENCRYPTION_KEY` | 32 tilfeldige byte, base64 (`openssl rand -base64 32`), krypterer den personlige lenken i e-post |
-| `RETENTION_MONTHS` | Antall måneder timer beholdes før opprydding, standard 12 |
-| `CANCEL_DEADLINE_HOURS` | Timer før timen når endring stenger |
+| Variabel                | Bruk                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------ |
+| `APP_BASE_URL`          | Offentlig base-URL, brukes i lenker                                                              |
+| `BETTER_AUTH_URL`       | Base-URL for Better Auth                                                                         |
+| `BETTER_AUTH_SECRET`    | Hemmelighet for sesjoner og engangskoder                                                         |
+| `DATABASE_URL`          | `mysql://bruker:passord@vert:3306/database`                                                      |
+| `GMAIL_USER`            | Gmail-adressen som sender e-post                                                                 |
+| `GMAIL_APP_PASSWORD`    | App Password for Gmail                                                                           |
+| `CRON_SECRET`           | Delt hemmelighet for `/api/cron/*`                                                               |
+| `TOKEN_ENCRYPTION_KEY`  | 32 tilfeldige byte, base64 (`openssl rand -base64 32`), krypterer den personlige lenken i e-post |
+| `RETENTION_MONTHS`      | Antall måneder timer beholdes før opprydding, standard 12                                        |
+| `CANCEL_DEADLINE_HOURS` | Timer før timen når endring stenger                                                              |
 
 Hvis en lokal MariaDB-bruker bruker `caching_sha2_password` uten TLS, kan du legge
 til `?allowPublicKeyRetrieval=true` i `DATABASE_URL` lokalt. Appen tillater dette
@@ -74,14 +78,14 @@ Seed-skriptet lager seks kontoer. Det finnes ingen offentlig registrering. Logg
 inn på `/logg-inn` med en engangskode. I utvikling skrives koden ut i
 terminalen, og e-post sendes bare når Gmail-innstillingene er satt.
 
-| E-post | Rolle |
-| --- | --- |
-| `admin@example.test` | admin |
-| `thomas@example.test` | rådgiver |
-| `liv@example.test` | rådgiver |
-| `marit@example.test` | rådgiver |
+| E-post                   | Rolle    |
+| ------------------------ | -------- |
+| `admin@example.test`     | admin    |
+| `thomas@example.test`    | rådgiver |
+| `liv@example.test`       | rådgiver |
+| `marit@example.test`     | rådgiver |
 | `margrethe@example.test` | rådgiver |
-| `guro@example.test` | rådgiver |
+| `guro@example.test`      | rådgiver |
 
 Skriptet lager også:
 
@@ -350,7 +354,11 @@ Koden er skrevet som en skoleoppgave. Skolens logo og grafiske profil i
 fylkeskommune, og er bare brukt for å vise hvordan en slik tjeneste kunne sett
 ut i dette oppdraget. De kan ikke gjenbrukes uten tillatelse fra rettighetshaver.
 
-## Dokumentasjon
+## Teknisk Dokumentasjon med mer grundig informajson om prosjektet skrevet av ki ikke egenskrevet dokumentasjon
+
+- [egenskrevet hoved dokumentasjon](/dokumentasjon/reflekjson.md)
+
+### ikke egenskrevet
 
 - [Database](docs/database.md)
 - [API](docs/api.md)
@@ -359,4 +367,4 @@ ut i dette oppdraget. De kan ikke gjenbrukes uten tillatelse fra rettighetshaver
 - [Design](docs/design.md)
 - [Testing](docs/testing.md)
 - [Tilgjengelighet](docs/accessibility.md)
-- [Rapportunderlag](docs/rapport-underlag.md)
+- [oppsumert](docs/tekniske-opplysninger.md)

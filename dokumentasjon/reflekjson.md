@@ -28,6 +28,8 @@ valgte å bruke mariadb ettersom at det er standard for ubuntu server og har god
 
 ## arbeidsmetode
 
+[se logg](/dokumentasjon/logg.md)
+
 jobbet altid i samkjør med claude og opencode som sakt var det ikke noe selvskreven kode men jeg gikk gjennom alt etter hver fase og har derfor fortsatt god forsåelse over dataflyt i og oppset av prosjektet. var litt kjedlig måte å jobbe på synest jeg selv og at man ikke får samme eierskapen og forståelsen man har når man skriver koden selv. men å jobbe mer med agentisk koding er nok greit for prøver og jeg har lært mer om hvordan man bør prompte og bruke agents.md. jobbet ganske jevnt tror jeg startet på server delen først for å ha det satt opp også kjørte på med selve appen.
 
 ## resultat
@@ -42,3 +44,9 @@ det endte opp med å bli ca 50 000 linjer kode og jeg har ikke skrevet en eneste
 
 2. tatt meg litt mer tid til å forså prosjektet
    da spesielt data flytten, jeg har godt overblikk men som sakt jeg vil vite alt
+
+# annen dokumentasjon
+
+[serveren](/dokumentasjon/server.md)
+[bruker flow](/dokumentasjon/flow.md)
+[sikkerhet](/dokumentasjon/sikkerhet.md)
